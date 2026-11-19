@@ -546,3 +546,81 @@ ssh -i "$env:USERPROFILE\.ssh\id_ed25519_opencode" -o StrictHostKeyChecking=yes 
 | ControlPlane | `in_flight_requests` персистится и реплеится при загрузке ноды, но сверки с реальными лизами нет: счётчик дрейфует вверх и рестартом не лечится (CONTROL-004) |
 | ApiGateway | `/v1/images/generations` проксируется, но usage не пишет — картинки не биллятся |
 | ApiGateway | Констрейнт `ck_usage_outbox_status` не знает статус `usage_missing` — запросы с нулевым usage не доезжают до биллинга, ошибка глушится `try/catch` (GATEWAY-001) |
+
+
+## OmniRoute (AI-гейтвей) — развёрнут на ноде `31.76.49.2`
+
+**Топология (решение владельца, 2026-11-18):** `31.76.49.2` — сервер ноды (xorek.cloud, 4 vCPU / 8 ГБ): f9router (`20128`), **OmniRoute (`20131`/`20132`/`20133`)** + dev-стенд orr (webapp `3000`, api-gateway `8080`, gRPC `5001`–`5007`, seq `5341`). krouter снесён полностью 2026-11-19 (контейнер, образ, volume, `/opt/orr/krouter`, сервис из `compose.yml`, ufw-правило `20129`). `89.191.225.228` — **только прод сайта OpenRussiaRouter**; OmniRoute туда **не ставить** — деплой туда 2026-11-18 был ошибкой, артефакты удалены в тот же день (контейнеры, образ, `/opt/omniroute`, `/opt/pw-mirror`; порты 20128/20129/20132 свободны).
+
+- **Форк:** https://github.com/DENDUKA/OmniRoute (настоящий GitHub-fork `cheaper-inference/OmniRoute`). Активная ветка — `release/vX.Y.Z`, разворачиваем именно её.
+- **Код на ноде:** `/opt/omniroute/repo` (ветка release), `.env` с секретами рядом, данные в `./data` (chown `1000:1000`). Обновление: `git pull` ветки + `docker compose -f docker-compose.selfhost.yml up -d` (образ — публичный `diegosouzapw/omniroute:latest` с Docker Hub, compose тянет его сам).
+- **Порты наружу (`APP_BIND_HOST=0.0.0.0`):** дашборд `20131`, API `20132`, Live WS `20133`. Порты `20128`/`20129` заняты f9router/krouter — не трогать.
+- **Auth:** `REQUIRE_API_KEY=true` (API без ключа — 401); пароль дашборда — `INITIAL_PASSWORD` в `.env`, копия в `/opt/omniroute/.credentials`.
+- **В `.env` обязательно `API_HOST=0.0.0.0` и `LIVE_WS_HOST=0.0.0.0`** — без них API и Live WS внутри контейнера слушают только loopback: снаружи порты коннектятся, но отдают empty reply (дашборд при этом жив). Порты в ufw открывать отдельно (`ufw allow 20131,20132,20133/tcp`).
+- **SSH на ноду:** `root@31.76.49.2` (пароль из таблицы доступов), host key ed25519 `SHA256:lIMFIfA+GVmPnzWaijK4uW2x12RduJPn656HFwI9YLA`.
+- **Управляющее API — только дашборд-порт `20131`** (порт `20132` отдаёт лишь OpenAI-маршруты). Схема: `POST /api/auth/login` `{"password": …}` → куки → дальше `GET/POST/PUT`. Прокси: `GET/POST /api/v1/management/proxies`. Аккаунт OAuth по refresh-токену (без браузера): `POST /api/oauth/<provider>/import-token` `{"token": "<refresh token>"}` (работает для `antigravity`, `agy`, `claude` и др.; сам валидирует токен у провайдера и поднимает connection, `testStatus: active`). Привязка прокси к аккаунту: `PUT /api/settings/proxies/assignments` `{"scope": "account", "scopeId": "<connectionId>", "proxyId": "<id прокси из registry>"}`; проверка: `GET /api/settings/proxies/assignments?resolveConnectionId=<id>`.
+- **Подключённые аккаунты (2026-11-19):** Antigravity Pro — `phualang89@gmail.com` (connection `9e22e83a-…`), привязан к PL-HTTP `85.158.60.57:9355` (scope=account). Прокси в registry: PL-HTTP `09d6f342-…`, PL-SOCKS5 `a669b0fb-…`, HK-HTTP `76f49cfb-…`, HK-SOCKS5 `44babdbf-…`. Через аккаунты **ничего не отправлять** без явной просьбы владельца.
+
+### Интеграция с ORR — `/api/integrations/*` (2026-11-19)
+
+OmniRoute на ноде — **замена ноды 9Router**, а не отдельная сущность. Контракт 9Router
+(`/api/integrations/*`) реализован **на стороне ноды** (форк `DENDUKA/OmniRoute`, ветка
+`release/v3.8.55`), поэтому ORR не меняется вообще: ControlPlane, CollectorService и WebApp
+видят обычную ноду в `control.router_nodes`, а переключение трафика — это `capacity_weight`/
+`enabled` в `/admin/nodes`, откат — вернуть вес ноде 9Router.
+
+- **Порт — `20131` (dashboard), не `20132`.** API-bridge на `20132` пропускает только
+  OpenAI-совместимые пути и на `/api/integrations/*` отдаёт 404; dashboard-порт обслуживает и
+  `/v1/*`, поэтому один `EndpointUrl=http://<node>:20131/` закрывает и admin API, и трафик.
+- **Auth — свой node-токен, как в 9Router.** ORR шлёт `Authorization: Bearer <control_token>` и
+  дубль в `X-ORR-Node-Token` (health — только заголовок). Токен живёт в `ORR_NODE_TOKEN`;
+  пути `/api/integrations/` вписаны в `PUBLIC_API_ROUTE_PREFIXES`, иначе центральный
+  `managementPolicy` отдаст 401 раньше хендлера, а сам гейт делает `requireOrrNodeToken`
+  (constant-time; без токена — 503). Manage-scope API-ключ и дашборд-сессия не нужны.
+- **`id` ключа в контракте — сырой `sk-or-*`, не uuid.** `CheckNodeIntegrationKeysSync`
+  сопоставляет `dbKey.RawKey` с `nodeKey.Id`, поэтому только raw-key id даёт честный предпросмотр
+  (у f9router там uuid и предпросмотр всегда показывает завышенное «к добавлению»).
+- **Владение ключами — `api_keys.machine_id`.** Отдельной колонки `source`/`managed_by` нет;
+  ключи, залитые ORR, помечаются `machine_id = 'orr-node'` и в контракте отдаются как
+  `managedBy: "service"`. Bulk-sync удаляет **только** их; ключи, заведённые в дашборде,
+  неприкосновенны. Одинаковый plaintext, уже лежащий «операторской» строкой, **усыновляется**
+  (`machine_id` перезаписывается), а не роняет вставку — это ровно инцидент kRouter, где
+  `UNIQUE`-конфликт откатывал весь sync и нода оставалась без ключей (401 на весь трафик).
+- **Reasoning.** `caps.reasoningEfforts` = `supportedThinkingEfforts` (persisted override →
+  registry → synced tiers). Для combo — **fail-closed пересечение** уровней fallback-моделей
+  (списки не совпали → пусто) плюс `comboReasoningMembers`, потому что ORR берёт готовый список
+  ноды и не пересчитывает его. Пустой список — законный ответ «публичных уровней нет»
+  (например antigravity кодирует tier в самом id модели: `claude-sonnet-5-5-high`).
+- **Health.** `GET /api/health` публичный и отдаёт `{status:"ok"}`; ORR не знает значения `ok`
+  и падает в фолбэк `Healthy`, поэтому достаточно `RouterHealthChecks:HealthPath=/api/health`.
+- **Изоляция сетей.** В dev-стенде `omniroute` и `orr-*` живут в разных compose-сетях:
+  перед регистрацией ноды нужен `docker network connect orr_default omniroute`, иначе
+  ControlPlane ходит по имени и получает таймаут.
+- **Обновление образа — по правилу сборки ниже** (локально, `--target runner-web`,
+  `OMNIROUTE_BUILD_WORKERS=1`, `OMNIROUTE_BUILD_MEMORY_MB=4096`; меньше 4096 → `FATAL ERROR:
+  JavaScript heap out of memory`), затем `docker save | pscp | docker load` на ноду и
+  `docker tag omniroute:<tag> diegosouzapw/omniroute:latest` + `compose up -d` (compose тянет
+  именно этот тег, поэтому правки compose не нужны).
+- **Пока нода не выведена в прод** её модели не матчатся с `billing.model_prices.router_model_id`,
+  поэтому capability-фильтр не отдаёт ей трафик — она безопасно висит `enabled=true`.
+  Учти: `IntegrationKeySyncWorker` при этом **уже** заливает на неё все пользовательские
+  ключи из AuthService (это by design, без ключей нода ответила бы 401 на весь трафик).
+
+### ⛔ Правило сборки образа (важно)
+
+**Образ новой версии OmniRoute собираем ЛОКАЛЬНО (Docker Desktop на рабочей машине), на сервер заливаем готовый (`docker save | ssh docker load`) — НЕ собираем на сервере.**
+
+Почему: prod VPS — 2 vCPU / 3.8 ГБ RAM. `next build` этого монорепо требует ~9 ГБ (1 воркер = 2 процесса по ~4.5 ГБ RSS, см. комментарии в Dockerfile); на сервере сборка ловила OOM и ползла часами (2026-11-18). Сборка локально — ~15–20 минут.
+
+При ручной сборке обязательно:
+- `--target runner-web` (серверный образ; дефолтная стадия — CLI);
+- `--build-arg OMNIROUTE_BUILD_WORKERS=1` — иначе OOM даже на машине с 16 ГБ;
+- `--build-arg OMNIROUTE_BUILD_MEMORY_MB=4096`.
+
+Playwright-браузеры в образе качаются с `cdn.playwright.dev`, который из РФ отдаёт по нулям/обрывается. Решение без своего зеркала: при сборке указать `PLAYWRIGHT_DOWNLOAD_HOST=https://registry.npmmirror.com/-/binary/playwright` (зеркало доступно с ноды напрямую). Раньше раздавали своё зеркало с `89.191.225.228:8123` (`/opt/pw-mirror`) — удалено вместе с ошибочным деплоем.
+
+### Инфраструктурные изменения на сервере (2026-11-18)
+
+- Добавлен swap-файл `/swapfile-omni` (10 ГБ, в fstab) — оставлен, пригодится и рантайму.
+- SSH по паролю на 89.191.225.228 работает; на `201.51.6.246` sshd принимает только ключи (пароль из таблицы доступов там не действует).
+- **Ложная тревога 2026-11-18 (важно, не повторять ошибку):** прод «не отвечал» ~22:24–23:55 не из-за падения сервера, а из-за **TUN-VPN-клиента на рабочей машине** (интерфейс `Meta`, fake-ip `198.18.0.0/16`, sing-box/clash-стиль): его таблица маршрутов перехватывает весь публичный трафик, цепочка к этому IP умерла — TCP handshake проходил, данные нет. Сам сервер всё это время был жив (uptime 28 дней, load 0.2–0.4, сайт отдавал 308). Диагностика: проверять сервер **с другой машины** (нода `31.76.49.2`) до выводов о «зависании». Обход без отключения VPN: `route add 89.191.225.228 mask 255.255.255.255 <LAN-шлюз> metric 1` (/32 специфичнее TUN-/5-маршрутов); для доступа по имени — запись в hosts (`rawrter.com → 89.191.225.228`), т.к. VPN-клиент отдаёт fake-ip `198.18.0.x` на DNS-запросы. Радикально — починить/перезапустить сам VPN-клиент.

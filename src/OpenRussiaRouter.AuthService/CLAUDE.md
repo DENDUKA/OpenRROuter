@@ -132,7 +132,7 @@ DI-расширения — [AuthServiceExtensions.cs](Application/Extensions/Au
 | Регистрация | `RegisterUser`, `ResendVerification`, `CreateInvite`, `CompleteInvite` |
 | Пароли | `ChangePassword`, `RequestPasswordReset`, `ResetPassword` |
 | API-ключи | `CreateApiKey`, `RenameApiKey`, `DisableApiKey`, `EnableApiKey`, `DeleteApiKey`, `ListApiKeys` |
-| Пользователи | `GetUser`, `UpdateUser`, `ListUsers` |
+| Пользователи | `GetUser`, `UpdateUser`, `ListUsers` (keyset-пагинация: `after_user_id` + `page_size`, пустой запрос = легаси-одна-страница) |
 | Синк ключей на ноды | `GetFirstActiveApiKeyRaw`, `ListAllNonDeletedApiKeysRaw`, `ListAllActiveApiKeysRaw`, `ListActiveApiKeyHashes` |
 
 - `LoginOrRegisterWithGoogle` оставлен для совместимости и делегирует в `ExternalLoginService`

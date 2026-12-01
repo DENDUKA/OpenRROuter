@@ -133,6 +133,7 @@
                                         {
                                             <form method="post" asp-page-handler="DisableUser" style="display:inline">
                                                 <input type="hidden" name="userId" value="@user.Id" />
+                                                <input type="hidden" name="after" value="@Model.After" />
                                                 <button type="submit" class="btn-icon btn-icon-danger" title="Disable User" aria-label="Disable User"
                                                         onclick="return confirm('Disable user @user.Email?')">
                                                     <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -146,6 +147,7 @@
                                         {
                                             <form method="post" asp-page-handler="EnableUser" style="display:inline">
                                                 <input type="hidden" name="userId" value="@user.Id" />
+                                                <input type="hidden" name="after" value="@Model.After" />
                                                 <button type="submit" class="btn-icon btn-icon-success" title="Enable User" aria-label="Enable User"
                                                         onclick="return confirm('Enable user @user.Email?')">
                                                     <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -161,6 +163,19 @@
                     </tbody>
                 </table>
             </div>
+            @if (!Model.IsFirstPage || Model.HasMore)
+            {
+                <div class="adm-pager">
+                    @if (!Model.IsFirstPage)
+                    {
+                        <a class="btn btn-sm btn-secondary" href="/admin/users">← Newest</a>
+                    }
+                    @if (Model.HasMore && Model.NextAfter != null)
+                    {
+                        <a class="btn btn-sm btn-secondary" href="/admin/users?after=@Model.NextAfter">Older →</a>
+                    }
+                </div>
+            }
         }
     </div>
 </div>

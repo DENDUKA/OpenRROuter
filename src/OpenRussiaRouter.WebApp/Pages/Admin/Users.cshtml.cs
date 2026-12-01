@@ -23,6 +23,8 @@ public class UsersModel(
     private readonly IEmailDispatchQueue _emailQueue = emailQueue;
     private readonly ILogger<UsersModel> _logger = logger;
 
+    private const int UsersPageSize = 100;
+
     public IReadOnlyList<UserInfo> Users { get; set; } = [];
     public Dictionary<string, decimal> UserBalances { get; set; } = new();
     public string? ErrorMessage { get; set; }
@@ -30,6 +32,12 @@ public class UsersModel(
     public string? Action => Request.Query["action"];
     public string? TopUpUserId => Request.Query["userId"];
     public string? NewInviteLink { get; set; }
+
+    // Keyset pagination over ListUsers (created_at_utc desc, id desc).
+    public string? After { get; set; }
+    public bool HasMore { get; set; }
+    public bool IsFirstPage => string.IsNullOrEmpty(After);
+    public string? NextAfter => Users.Count > 0 ? Users[^1].Id : null;
 
     [BindProperty] public InviteInput Invite { get; set; } = new();
     [BindProperty] public TopUpInput TopUp { get; set; } = new();
@@ -112,7 +120,7 @@ public class UsersModel(
                 _logger.LogWarning(ex, "Failed to deactivate node keys for disabled user. UserId={UserId}", userId);
             }
 
-            return RedirectToPage("Users", new { success = "User disabled successfully." });
+            return RedirectToPage("Users", new { after = Request.Form["after"], success = "User disabled successfully." });
         }
         catch (Exception ex)
         {
@@ -141,7 +149,7 @@ public class UsersModel(
                 _logger.LogWarning(ex, "Failed to reactivate node keys for enabled user. UserId={UserId}", userId);
             }
 
-            return RedirectToPage("Users", new { success = "User enabled successfully." });
+            return RedirectToPage("Users", new { after = Request.Form["after"], success = "User enabled successfully." });
         }
         catch (Exception ex)
         {
@@ -156,7 +164,10 @@ public class UsersModel(
     {
         try
         {
-            Users = await _authClient.ListUsersAsync();
+            After = Request.Query["after"];
+            var page = await _authClient.ListUsersPageAsync(After, UsersPageSize);
+            Users = page.Users;
+            HasMore = page.HasMore;
 
             // Limit concurrent gRPC calls to BillingService to avoid blasting it with
             // thousands of parallel requests when the user base is large.

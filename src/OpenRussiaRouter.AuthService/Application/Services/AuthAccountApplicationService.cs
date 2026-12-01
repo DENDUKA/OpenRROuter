@@ -365,6 +365,13 @@ public sealed class AuthAccountApplicationService(
         return (await repository.ListUsersAsync(DefaultPageSize, null, ct).ConfigureAwait(false)).Items;
     }
 
+    public async Task<(IReadOnlyCollection<UserAccount> Items, bool HasMore)> ListUsersPageAsync(
+        int pageSize, string? afterUserId = null, CancellationToken ct = default)
+    {
+        var size = Math.Clamp(pageSize, 1, DefaultPageSize);
+        return await repository.ListUsersAsync(size, afterUserId, ct).ConfigureAwait(false);
+    }
+
     private void EmitAnalytics(string eventName, Action emit)
         => productAnalytics.EmitSafe(logger, eventName, emit);
 }

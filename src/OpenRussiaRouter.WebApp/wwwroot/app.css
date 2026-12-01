@@ -1111,6 +1111,7 @@ code.d-block {
 
 .adm-form-row { display: grid; grid-template-columns: 1fr 1fr; gap: var(--spacing-lg); margin-bottom: var(--spacing-lg); }
 .adm-btn-row { display: flex; flex-wrap: wrap; gap: var(--spacing-md); margin-top: var(--spacing-lg); }
+.adm-pager { display: flex; justify-content: space-between; gap: var(--spacing-md); margin-top: var(--spacing-md); }
 .adm-actions-cell { display: flex; align-items: center; gap: 2px; }
 
 .adm-key-preview { font-family: var(--font-mono); background: var(--color-canvas-mid); padding: var(--spacing-md) var(--spacing-lg); border-radius: var(--radius-sm); margin-top: var(--spacing-md); word-break: break-all; font-size: 13px; display: block; }

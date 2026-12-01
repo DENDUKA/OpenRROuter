@@ -188,6 +188,23 @@ public class AuthProvider(AuthGrpc.AuthServiceClient client)
             u.HasDisplayCurrency ? u.DisplayCurrency : "RUB")).ToList();
     }
 
+    public async Task<(IReadOnlyList<UserInfo> Users, bool HasMore)> ListUsersPageAsync(
+        string? afterUserId, int pageSize, CancellationToken cancellationToken = default)
+    {
+        var response = await client.ListUsersAsync(
+            new ListUsersRequest { AfterUserId = afterUserId ?? string.Empty, PageSize = pageSize },
+            cancellationToken: cancellationToken);
+        return (response.Users.Select(u => new UserInfo(
+            u.Id,
+            u.Email,
+            u.Role,
+            u.Status,
+            DateTimeOffset.FromUnixTimeSeconds(u.CreatedAtUnixTimeSeconds),
+            u.HasDisplayName ? u.DisplayName : null,
+            u.MaxApiKeys,
+            u.HasDisplayCurrency ? u.DisplayCurrency : "RUB")).ToList(), response.HasMore);
+    }
+
     public virtual async Task<UserInfo?> GetUserAsync(string userId, CancellationToken cancellationToken = default)
     {
         var response = await client.GetUserAsync(new GetUserRequest { UserId = userId }, cancellationToken: cancellationToken);

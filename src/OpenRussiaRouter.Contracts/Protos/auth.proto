@@ -199,10 +199,17 @@ message RenameApiKeyResponse {
 }
 
 message ListUsersRequest {
+  // Keyset cursor: id of the last user of the previous page (ordering is
+  // created_at_utc desc, id desc). Empty/absent = first page.
+  string after_user_id = 1;
+  // Page size; 0 or absent = legacy behavior (single page of up to 1000).
+  int32 page_size = 2;
 }
 
 message ListUsersResponse {
   repeated UserInfo users = 1;
+  // True when more users exist after the returned page (only for paged requests).
+  bool has_more = 2;
 }
 
 message UserInfo {

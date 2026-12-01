@@ -16,6 +16,8 @@ public sealed class GrpcAuthService(
     ExternalLoginService externalLoginService,
     ILogger<GrpcAuthService> logger) : AuthGrpc.AuthServiceBase
 {
+    private const int DefaultUsersPageSize = 100;
+
     public override async Task<ValidateApiKeyResponse> ValidateApiKey(
         ValidateApiKeyRequest request,
         ServerCallContext context)
@@ -358,9 +360,16 @@ public sealed class GrpcAuthService(
         ListUsersRequest request,
         ServerCallContext context)
     {
-        var users = await accounts.ListUsersAsync(context?.CancellationToken ?? CancellationToken.None).ConfigureAwait(false);
+        var ct = context?.CancellationToken ?? CancellationToken.None;
+        // Paged path only when the caller explicitly asks for it; a bare request keeps
+        // the legacy single-page behavior for existing consumers (broadcast, summaries).
+        var paged = request.PageSize > 0 || !string.IsNullOrEmpty(request.AfterUserId);
+        var (users, hasMore) = paged
+            ? await accounts.ListUsersPageAsync(request.PageSize > 0 ? request.PageSize : DefaultUsersPageSize, request.AfterUserId, ct).ConfigureAwait(false)
+            : (await accounts.ListUsersAsync(ct).ConfigureAwait(false), false);
         return new ListUsersResponse
         {
+            HasMore = hasMore,
             Users =
             {
                 users.Select(u => new UserInfo

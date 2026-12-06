@@ -553,7 +553,8 @@ ssh -i "$env:USERPROFILE\.ssh\id_ed25519_opencode" -o StrictHostKeyChecking=yes 
 **Топология (решение владельца, 2026-11-18):** `31.76.49.2` — сервер ноды (xorek.cloud, 4 vCPU / 8 ГБ): f9router (`20128`), **OmniRoute (`20131`/`20132`/`20133`)** + dev-стенд orr (webapp `3000`, api-gateway `8080`, gRPC `5001`–`5007`, seq `5341`). krouter снесён полностью 2026-11-19 (контейнер, образ, volume, `/opt/orr/krouter`, сервис из `compose.yml`, ufw-правило `20129`). `89.191.225.228` — **только прод сайта OpenRussiaRouter**; OmniRoute туда **не ставить** — деплой туда 2026-11-18 был ошибкой, артефакты удалены в тот же день (контейнеры, образ, `/opt/omniroute`, `/opt/pw-mirror`; порты 20128/20129/20132 свободны).
 
 - **Форк:** https://github.com/DENDUKA/OmniRoute (настоящий GitHub-fork `cheaper-inference/OmniRoute`). Активная ветка — `release/vX.Y.Z`, разворачиваем именно её.
-- **Код на ноде:** `/opt/omniroute/repo` (ветка release), `.env` с секретами рядом, данные в `./data` (chown `1000:1000`). Обновление: `git pull` ветки + `docker compose -f docker-compose.selfhost.yml up -d` (образ — публичный `diegosouzapw/omniroute:latest` с Docker Hub, compose тянет его сам).
+- **Код на ноде:** `/opt/omniroute/repo` (ветка `release/v3.8.56` с 2026-12-06), `.env` с секретами рядом, данные в `./data` (chown `1000:1000`). Обновление — из форка, **не** апстримным образом: локальная сборка + `docker load` (см. правило сборки ниже). Публичный образ с Docker Hub **не подходит** — `/api/integrations/*` компилируется в standalone-сборку из наших файлов.
+- **Имя образа в compose меняется от версии к версии.** В 3.8.56 `docker-compose.selfhost.yml` переключён с `diegosouzapw/omniroute:latest` на `cheaperinference/omniroute:latest`; апстрим поднял этот тег на Docker Hub к 3.8.56, но там **нет** наших маршрутов интеграции. Поэтому собранный образ дополнительно тегируется этим именем — compose-файл остаётся без локальных правок (иначе `git pull` на ноде падает). Тег откката на ноде — `omniroute:rollback-3.8.55`.
 - **Порты наружу (`APP_BIND_HOST=0.0.0.0`):** дашборд `20131`, API `20132`, Live WS `20133`. Порты `20128`/`20129` заняты f9router/krouter — не трогать.
 - **Auth:** `REQUIRE_API_KEY=true` (API без ключа — 401); пароль дашборда — `INITIAL_PASSWORD` в `.env`, копия в `/opt/omniroute/.credentials`.
 - **В `.env` обязательно `API_HOST=0.0.0.0` и `LIVE_WS_HOST=0.0.0.0`** — без них API и Live WS внутри контейнера слушают только loopback: снаружи порты коннектятся, но отдают empty reply (дашборд при этом жив). Порты в ufw открывать отдельно (`ufw allow 20131,20132,20133/tcp`).
@@ -598,9 +599,11 @@ OmniRoute на ноде — **замена ноды 9Router**, а не отде�
   ControlPlane ходит по имени и получает таймаут.
 - **Обновление образа — по правилу сборки ниже** (локально, `--target runner-web`,
   `OMNIROUTE_BUILD_WORKERS=1`, `OMNIROUTE_BUILD_MEMORY_MB=4096`; меньше 4096 → `FATAL ERROR:
-  JavaScript heap out of memory`), затем `docker save | pscp | docker load` на ноду и
-  `docker tag omniroute:<tag> diegosouzapw/omniroute:latest` + `compose up -d` (compose тянет
-  именно этот тег, поэтому правки compose не нужны).
+  JavaScript heap out of memory`), затем `docker save | gzip -1 | pscp | gunzip -c | docker load`
+  на ноду и `docker tag omniroute:<tag> <image-из-compose>` + `compose up -d`. Тег из compose
+  берётся из самого `docker-compose.selfhost.yml`, а не из памяти: 3.8.56 требует
+  `cheaperinference/omniroute:latest`. Порядок безопасного свопа: сначала
+  `docker tag <работающий-образ> omniroute:rollback-<версия>`, потом load новой и `up -d`.
 - **Пока нода не выведена в прод** её модели не матчатся с `billing.model_prices.router_model_id`,
   поэтому capability-фильтр не отдаёт ей трафик — она безопасно висит `enabled=true`.
   Учти: `IntegrationKeySyncWorker` при этом **уже** заливает на неё все пользовательские
@@ -618,6 +621,13 @@ OmniRoute на ноде — **замена ноды 9Router**, а не отде�
 - `--build-arg OMNIROUTE_BUILD_MEMORY_MB=4096`.
 
 Playwright-браузеры в образе качаются с `cdn.playwright.dev`, который из РФ отдаёт по нулям/обрывается. Решение без своего зеркала: при сборке указать `PLAYWRIGHT_DOWNLOAD_HOST=https://registry.npmmirror.com/-/binary/playwright` (зеркало доступно с ноды напрямую). Раньше раздавали своё зеркало с `89.191.225.228:8123` (`/opt/pw-mirror`) — удалено вместе с ошибочным деплоем.
+
+Ловушки локальной сборки (проверено 2026-12-06 на 3.8.56):
+
+- **WSL2 должен быть ограничен.** По умолчанию WSL забирает все потоки и память хоста, Windows голодает, healthcheck демона Docker Desktop таймаутит и движок перезапускается. Симптом — обрыв сборки с `failed to receive status: rpc error: code = Unavailable desc = error reading from server: EOF`, иногда **уже после** экспорта слоёв. Лечится `%USERPROFILE%\.wslconfig`: `processors=6`, `memory=20GB`, `swap=8GB`, `memoryReclaim=disabled` + `wsl --shutdown`.
+- **`exit=1` в конце лога не значит «образа нет».** При обрыве RPC на самом финише образ уже создан — проверять `docker images omniroute:<tag>`, а не код возврата. Перед отправкой на ноду обязательно прогнать образ локально: `docker run -d -e PORT=20128 -e DASHBOARD_PORT=20128 -e REQUIRE_API_KEY=true …` и проверить `/api/health` = `{"status":"ok"}` и `/api/integrations/providers` = `503` (гейт токена, а не 404). `404` = интеграция не скомпилировалась в standalone.
+- **Маршруты в образе лежат в `/app/.build/next/server/app/api/...`, а не в `/app/.next/...`** — это нормально, структура та же, что у рабочего контейнера.
+- **Клон на ноде shallow.** `git fetch origin release/vX.Y.Z` тянет гигабайты и забивает диск (уже случалось: 98%); нужен `git fetch --depth=1 origin release/vX.Y.Z`. Место на ноде чинится `docker builder prune -af`.
 
 ### Инфраструктурные изменения на сервере (2026-11-18)
 

@@ -70,6 +70,41 @@ public class MiniMaxWindowForecastTests
     }
 
     [Fact]
+    public void Estimate_ReportsWindowLengthParsedFromKey()
+    {
+        var adapter = new MiniMaxQuotaAdapter();
+        var reset = DateTimeOffset.Parse("2026-12-15T08:54:44Z", System.Globalization.CultureInfo.InvariantCulture);
+
+        var estimate = adapter.Estimate(
+            "conn-1",
+            [
+                new QuotaSnapshotInput("conn-1", "weekly (7d)", 11m, reset, reset.AddDays(-7)),
+                new QuotaSnapshotInput("conn-1", "weekly (7d)", 7m, reset, reset.AddDays(-6))
+            ],
+            (_, _) => 91_000_000);
+
+        estimate.WindowLength.Should().Be(TimeSpan.FromDays(7),
+            "длину окна даёт сам ключ — без неё нельзя пересчитать ёмкость на месяц");
+    }
+
+    [Fact]
+    public void Estimate_WithoutWindowLength_ReportsNoWindowLength()
+    {
+        var adapter = new MiniMaxQuotaAdapter();
+        var reset = DateTimeOffset.Parse("2026-12-15T08:54:44Z", System.Globalization.CultureInfo.InvariantCulture);
+
+        var estimate = adapter.Estimate(
+            "conn-1",
+            [
+                new QuotaSnapshotInput("conn-1", "Credits", 11m, reset, reset.AddDays(-7)),
+                new QuotaSnapshotInput("conn-1", "Credits", 7m, reset, reset.AddDays(-6))
+            ],
+            (_, _) => 1000);
+
+        estimate.WindowLength.Should().BeNull("в ключе «Credits» длительности нет");
+    }
+
+    [Fact]
     public void Estimate_PassesSnapshotIntervalToConsumedDelegate_NotWholeHistory()
     {
         var adapter = new MiniMaxQuotaAdapter();

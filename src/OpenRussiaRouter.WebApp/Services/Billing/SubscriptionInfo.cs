@@ -63,7 +63,17 @@ public sealed record SubscriptionInfo(
 }
 
 /// <summary>
-/// Прогноз «сколько подписка отдаст, если израсходовать её полностью» — по текущему окну.
+/// Прогноз «сколько подписка отдаст за оплаченный период, если использовать её полностью».
+///
+/// <para>
+/// Главное отличие от прежней версии: <see cref="ProjectedTotalTokens"/> — это ёмкость
+/// <b>оплаченного периода</b> (месяца), а не одного окна квоты (недели). Подписка месячная,
+/// окно недельное, поэтому за месяц окон ~4.35 и прежний прогноз занижал результат
+/// ровно во столько раз, давая ложный вердикт «подписка не окупается».
+/// </para>
+///
+/// <see cref="WindowConsumedTokens"/> остаётся расходом за окно — это входные данные оценки,
+/// их нельзя показывать как результат.
 /// </summary>
 public sealed record SubscriptionForecast(
     DateTimeOffset? WindowStartUtc,
@@ -76,10 +86,16 @@ public sealed record SubscriptionForecast(
     decimal? ProjectedTotalCostUsd,
     decimal? ProjectedTotalOpenRouterCostUsd,
     bool IsReliable,
-    string? Note)
+    string? Note,
+    TimeSpan? WindowLength,
+    TimeSpan? PeriodLength,
+    decimal? WindowsPerPeriod,
+    decimal? ProjectedWindowTokens,
+    decimal? ProjectedWindowCostUsd,
+    decimal? ProjectedWindowOpenRouterCostUsd)
 {
     /// <summary>
-    /// Сколько денег прогноз обещает сверх уже потраченного — «остаток ёмкости в деньгах».
+    /// Сколько денег прогноз обещает сверх уже потраченного — «остаток ёмкости периода в деньгах».
     /// null, если прогноз или стоимость не построены.
     /// </summary>
     public decimal? RemainingValueUsd =>
@@ -91,6 +107,15 @@ public sealed record SubscriptionForecast(
     public bool? PaysForSubscription(decimal monthlyPriceUsd) =>
         ProjectedTotalCostUsd is { } total && monthlyPriceUsd > 0
             ? total >= monthlyPriceUsd
+            : null;
+
+    /// <summary>
+    /// Во сколько раз цена подписки больше, чем прогноз отдаёт денег.
+    /// null, если прогноз не построен или подписка бесплатная.
+    /// </summary>
+    public decimal? RatioToPrice(decimal monthlyPriceUsd) =>
+        ProjectedTotalCostUsd is { } total && monthlyPriceUsd > 0 && total > 0
+            ? monthlyPriceUsd / total
             : null;
 }
 

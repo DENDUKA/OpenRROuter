@@ -192,6 +192,11 @@ public class BillingProvider(BillingGrpc.BillingServiceClient client)
 
         static string? ParseText(string value) => string.IsNullOrWhiteSpace(value) ? null : value;
 
+        // Длительности ходят ISO-8601 (P7D / PT5H) — XmlConvert — их парная половина.
+        static TimeSpan? ParseDuration(string value) => string.IsNullOrWhiteSpace(value)
+            ? null
+            : System.Xml.XmlConvert.ToTimeSpan(value);
+
         return response.Subscriptions.Select(s => new SubscriptionInfo(
             s.Id, s.Vendor, s.Plan,
             decimal.Parse(s.MonthlyPriceUsd, CultureInfo.InvariantCulture),
@@ -231,7 +236,13 @@ public class BillingProvider(BillingGrpc.BillingServiceClient client)
                 ParseDecimal(s.Forecast.ProjectedTotalCostUsd),
                 ParseDecimal(s.Forecast.ProjectedTotalOpenrouterCostUsd),
                 s.Forecast.IsReliable,
-                ParseText(s.Forecast.Note)))).ToList();
+                ParseText(s.Forecast.Note),
+                ParseDuration(s.Forecast.WindowLength),
+                ParseDuration(s.Forecast.PeriodLength),
+                ParseDecimal(s.Forecast.WindowsPerPeriod),
+                ParseDecimal(s.Forecast.ProjectedWindowTokens),
+                ParseDecimal(s.Forecast.ProjectedWindowCostUsd),
+                ParseDecimal(s.Forecast.ProjectedWindowOpenrouterCostUsd)))).ToList();
     }
 
     /// <summary>

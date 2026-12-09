@@ -9,6 +9,12 @@ namespace OpenRussiaRouter.BillingService.Application.Subscriptions;
 /// расход обязан считаться за то же окно, за которое взят остаток, иначе прогноз
 /// смешивает разные периоды. Длину окна знает только адаптер.
 /// </param>
+/// <param name="WindowLength">
+/// Длина одного окна квоты («weekly (7d)» → 7 дней). Нужна, чтобы пересчитать ёмкость
+/// одного окна на оплаченный период: подписка месячная, а окно недельное, поэтому
+/// за месяц таких окон <c>periodDays / windowLength</c>. Без неё прогноз на месяц
+/// не строится — сравнивать одно окно с месячной ценой нельзя.
+/// </param>
 public sealed record CapacityEstimate(
     string? WindowKey,
     decimal? RemainingPercent,
@@ -17,7 +23,8 @@ public sealed record CapacityEstimate(
     decimal? EstimatedCapacityTokens,
     bool CapacityIsReliable,
     string? Note,
-    DateTimeOffset? WindowStartUtc = null);
+    DateTimeOffset? WindowStartUtc = null,
+    TimeSpan? WindowLength = null);
 
 public static class CapacityEstimates
 {

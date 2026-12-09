@@ -514,6 +514,16 @@ public sealed class GrpcBillingService(
     private static string FormatOptionalDecimal(decimal? value) =>
         value?.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
 
+    /// <summary>
+    /// Длительность в ISO-8601 (<c>P7D</c>, <c>PT5H</c>, <c>P30DT10H30M</c>). В proto нет
+    /// duration-полей под эти величины, а строки в проекте и так несут деньги и время.
+    /// <c>TimeSpan.ToString("c")</c> здесь не годится: это формат <c>7.00:00:00</c>,
+    /// а не ISO-8601. <see cref="XmlConvert"/> даёт канонический вид и парный
+    /// <see cref="XmlConvert.ToTimeSpan"/> на клиенте.
+    /// </summary>
+    private static string FormatDuration(TimeSpan? value) =>
+        value is { } v ? System.Xml.XmlConvert.ToString(v) : string.Empty;
+
     public override async Task<ListUsageResponse> ListUsage(
         ListUsageRequest request,
         ServerCallContext context)
@@ -1451,7 +1461,13 @@ public sealed class GrpcBillingService(
                     ProjectedTotalCostUsd = sub.Forecast.ProjectedTotalCostUsd?.ToString(CultureInfo.InvariantCulture) ?? string.Empty,
                     ProjectedTotalOpenrouterCostUsd = sub.Forecast.ProjectedTotalOpenRouterCostUsd?.ToString(CultureInfo.InvariantCulture) ?? string.Empty,
                     IsReliable = sub.Forecast.IsReliable,
-                    Note = sub.Forecast.Note ?? string.Empty
+                    Note = sub.Forecast.Note ?? string.Empty,
+                    WindowLength = FormatDuration(sub.Forecast.WindowLength),
+                    PeriodLength = FormatDuration(sub.Forecast.PeriodLength),
+                    WindowsPerPeriod = sub.Forecast.WindowsPerPeriod?.ToString(CultureInfo.InvariantCulture) ?? string.Empty,
+                    ProjectedWindowTokens = sub.Forecast.ProjectedWindowTokens?.ToString(CultureInfo.InvariantCulture) ?? string.Empty,
+                    ProjectedWindowCostUsd = sub.Forecast.ProjectedWindowCostUsd?.ToString(CultureInfo.InvariantCulture) ?? string.Empty,
+                    ProjectedWindowOpenrouterCostUsd = sub.Forecast.ProjectedWindowOpenRouterCostUsd?.ToString(CultureInfo.InvariantCulture) ?? string.Empty
                 }
             };
             item.ConnectionIds.AddRange(sub.ConnectionIds);

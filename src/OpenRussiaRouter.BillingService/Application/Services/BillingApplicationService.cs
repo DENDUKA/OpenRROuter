@@ -991,11 +991,21 @@ public sealed partial class BillingApplicationService(
     }
 
     /// <summary>
-    /// Прогноз «сколько подписка отдаст, если израсходовать её полностью» в токенах и деньгах.
+    /// Прогноз «сколько подписка отдаст за оплаченный период, если использовать её полностью».
     ///
-    /// Логика: расход с начала текущего окна делится на израсходованную долю окна.
-    /// Цена берётся по тем же ставкам каталога, что и фактический расход, поэтому
-    /// прогноз в деньгах — это масштабирование уже посчитанной стоимости.
+    /// Логика в два шага, и порядок шагов принципиален:
+    /// <list type="number">
+    /// <item>ёмкость <b>одного окна</b> = расход за окно / израсходованная доля окна;</item>
+    /// <item>ёмкость <b>оплаченного периода</b> = ёмкость окна × число окон в периоде.</item>
+    /// </list>
+    ///
+    /// Второй шаг обязателен: подписка месячная, а окно квоты недельное. Сравнивать ёмкость
+    /// одного окна с <c>monthly_price_usd</c> — сравнение разных периодов, оно занижает
+    /// результат примерно в 4.35 раза и даёт ложный вердикт «не окупается».
+    ///
+    /// Масштабируется <b>токены</b>, а стоимость считается уже по ним (или, эквивалентно,
+    /// масштабируется стоимость окна — обе величины линейны по расходу). Нельзя масштабировать
+    /// процент: остаток округлён до целых.
     ///
     /// Прогноз не строится (<see cref="SubscriptionForecast.Unavailable"/>), если:
     /// окно неизвестно (адаптер не отдал начало окна — длину окна знает только он),
@@ -1034,7 +1044,8 @@ public sealed partial class BillingApplicationService(
             return new SubscriptionForecast(
                 windowStart, windowEnd, 0, null, null, remaining, null, null, null, false,
                 "Квота окна израсходована, но наших токенов за это окно нет "
-                + "(часть квоты мог израсходовать чужой трафик на этой ноде).");
+                + "(часть квоты мог израсходовать чужой трафик на этой ноде).",
+                estimate.WindowLength, PaidPeriodLength, null, null, null, null);
 
         // Стоимость за окно — по тем же ставкам каталога и тому же калькулятору, что и факт,
         // но только по строкам, попавшим в окно. Масштабировать общую стоимость нельзя:
@@ -1047,7 +1058,29 @@ public sealed partial class BillingApplicationService(
         var windowCostOpenRouter = SumCost(windowModels, m => m.Cost.OpenRouterCostUsd);
 
         var usedFraction = usedPercent / 100m;
-        var scale = 1m / usedFraction;
+        var windowScale = 1m / usedFraction;
+
+        var windowTokens = BuildingBlocks.Money.MoneyRounding.Round(consumedInWindow * windowScale);
+        var windowCost = windowCostOurs is { } ours
+            ? BuildingBlocks.Money.MoneyRounding.Round(ours * windowScale)
+            : (decimal?)null;
+        var windowCostOr = windowCostOpenRouter is { } or
+            ? BuildingBlocks.Money.MoneyRounding.Round(or * windowScale)
+            : (decimal?)null;
+
+        // Сколько окон квоты укладывается в оплаченный период. Без длины окна пересчёт
+        // невозможен — тогда прогноз на период не строится, но ёмкость окна остаётся видна.
+        var windowsPerPeriod = estimate.WindowLength is { } windowLength && windowLength > TimeSpan.Zero
+            ? (decimal)(PaidPeriodLength.TotalMinutes / windowLength.TotalMinutes)
+            : (decimal?)null;
+
+        if (windowsPerPeriod is not { } perPeriod)
+            return new SubscriptionForecast(
+                windowStart, windowEnd, consumedInWindow, windowCostOurs, windowCostOpenRouter,
+                remaining, windowTokens, windowCost, windowCostOr, false,
+                "Провайдер не сообщает длину окна — ёмкость одного окна посчитана, "
+                + "но пересчитать её на месяц нельзя.",
+                estimate.WindowLength, PaidPeriodLength, null, windowTokens, windowCost, windowCostOr);
 
         return new SubscriptionForecast(
             windowStart,
@@ -1056,12 +1089,14 @@ public sealed partial class BillingApplicationService(
             windowCostOurs,
             windowCostOpenRouter,
             remaining,
-            BuildingBlocks.Money.MoneyRounding.Round(consumedInWindow * scale),
-            windowCostOurs is { } ours ? BuildingBlocks.Money.MoneyRounding.Round(ours * scale) : null,
-            windowCostOpenRouter is { } or ? BuildingBlocks.Money.MoneyRounding.Round(or * scale) : null,
+            BuildingBlocks.Money.MoneyRounding.Round(windowTokens * perPeriod),
+            windowCost is { } wc ? BuildingBlocks.Money.MoneyRounding.Round(wc * perPeriod) : null,
+            windowCostOr is { } wo ? BuildingBlocks.Money.MoneyRounding.Round(wo * perPeriod) : null,
             true,
             $"Прогноз по {usedPercent:0.#}% израсходованного окна "
-            + $"(с {windowStart:yyyy-MM-dd HH:mm} UTC): полная ёмкость окна.");
+            + $"(с {windowStart:yyyy-MM-dd HH:mm} UTC): {perPeriod:0.##} окна "
+            + $"{estimate.WindowKey} по {PaidPeriodLength.TotalDays:0.#} дн. — полная ёмкость месяца.",
+            estimate.WindowLength, PaidPeriodLength, perPeriod, windowTokens, windowCost, windowCostOr);
     }
 
     private static decimal? SumCost(
@@ -1082,6 +1117,13 @@ public sealed partial class BillingApplicationService(
 
     /// <summary>Ниже этой доли прогноз не строится: процент приходит целым и ошибка кратна оценке.</summary>
     private const decimal MinForecastUsedPercent = 5m;
+
+    /// <summary>
+    /// Период, за который уплачен <c>monthly_price_usd</c>. Месяц = 365.25/12 суток,
+    /// а не 30: при недельном окне разница даёт 4.348 окна против 4.286 — около 1.5%,
+    /// и именно эта константа должна совпадать с тем, как считает провайдер.
+    /// </summary>
+    private static readonly TimeSpan PaidPeriodLength = TimeSpan.FromDays(365.25 / 12);
 
     private static int MapStatusToStatusCode(string? status)
     {

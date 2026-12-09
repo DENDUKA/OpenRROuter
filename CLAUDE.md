@@ -553,9 +553,15 @@ ssh -i "$env:USERPROFILE\.ssh\id_ed25519_opencode" -o StrictHostKeyChecking=yes 
 - **Стоимость считает отдельный `SubscriptionCostCalculator`, не `UsageCostCalculator`.** У
   последнего инвариант «input включает cache»; у OmniRoute кэш приходит отдельно и бывает больше
   input (86.1M против 4.2M), поэтому тот калькулятор дал бы `max(0, Input − Cache) = 0`.
-- `.proto` аддитивно расширен (разбивка по моделям, две системы цен), `ListSubscriptions` —
-  читающий RPC без s2s; мутирующие `IngestSubscriptionUsage`/`RecordQuotaSnapshots`/
-  `SaveUsageWatermark` закрыты политикой `collector`, `UpsertSubscription` — `webappadmin`.
+- **Прогноз окупаемости считается на ОПЛАЧЕННЫЙ ПЕРИОД, а не на окно квоты.** Подписка месячная
+  (`monthly_price_usd` — за месяц), а окно у MiniMax недельное: ёмкость окна умножается на число
+  окон в месяце (365.25/12 сут ÷ 7 ≈ 4.348). Сравнивать недельную ёмкость с месячной ценой нельзя —
+  это занижает результат в 4.348 раза и переворачивает вердикт (на живых данных так выходило
+  «$5.83 против $22, не окупается» вместо реальных $25.35 за месяц).
+- `.proto` аддитивно расширен (разбивка по моделям, две системы цен, прогноз на период),
+  `ListSubscriptions` — читающий RPC без s2s; мутирующие `IngestSubscriptionUsage`/
+  `RecordQuotaSnapshots`/`SaveUsageWatermark` закрыты политикой `collector`, `UpsertSubscription` —
+  `webappadmin`.
 
 Страница — `/admin/subscriptions`. Детали и ловушки — в
 [BillingService/CLAUDE.md](src/OpenRussiaRouter.BillingService/CLAUDE.md) и

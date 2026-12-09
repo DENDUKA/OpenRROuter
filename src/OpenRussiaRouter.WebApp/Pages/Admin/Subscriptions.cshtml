@@ -43,7 +43,7 @@
                     <th title="How much more expensive OpenRouter would have been">Δ</th>
                     <th title="What you actually pay for this subscription per month — editable">Monthly price</th>
                     <th title="Remaining quota reported by the provider for the tightest window">Window used</th>
-                    <th title="How much the whole window delivers in tokens and money if fully used, based on the current window's spend">Projected at 100%</th>
+                    <th title="How much the paid period delivers in tokens and money if the subscription is fully used — one window's capacity multiplied by the number of windows in the period">Projected per period</th>
                     <th title="Extrapolated total tokens available at 100% window usage">Capacity at 100%</th>
                     <th>Window</th><th>Resets</th><th>Last used</th><th>Data complete to</th>
                 </tr></thead>
@@ -104,6 +104,8 @@
                             <td>
                                 @if (sub.Forecast.IsReliable && sub.Forecast.ProjectedTotalTokens is { } projectedTokens)
                                 {
+                                    @* Прогноз на ОПЛАЧЕННЫЙ ПЕРИОД (месяц), а не на одно окно квоты:
+                                       подписка месячная, окно недельное, за месяц окон ~4.35. *@
                                     <strong>@Tok((long)projectedTokens)</strong>
                                     <small class="text-muted d-block">
                                         tokens ≈ @Usd(sub.Forecast.ProjectedTotalCostUsd) at our prices
@@ -112,11 +114,25 @@
                                     {
                                         <small class="text-muted d-block">≈ @Usd(projectedOr) at OpenRouter</small>
                                     }
+                                    @if (sub.Forecast.WindowsPerPeriod is { } windowsPerPeriod)
+                                    {
+                                        <small class="text-muted d-block">
+                                            @windowsPerPeriod.ToString("0.##", CultureInfo.InvariantCulture) windows
+                                            of @(sub.WindowKey ?? "the window")
+                                            × ~@Tok((long)(sub.Forecast.ProjectedWindowTokens ?? 0)) tokens each
+                                        </small>
+                                    }
                                     @if (sub.Forecast.PaysForSubscription(sub.MonthlyPriceUsd) is { } pays)
                                     {
                                         <span class="badge @(pays ? "badge-success" : "badge-danger")">
                                             @(pays ? "covers" : "does not cover") @Usd(sub.MonthlyPriceUsd) plan
                                         </span>
+                                        @if (!pays && sub.Forecast.RatioToPrice(sub.MonthlyPriceUsd) is { } ratio)
+                                        {
+                                            <small class="text-muted d-block">
+                                                paid @ratio.ToString("0.##", CultureInfo.InvariantCulture)× more than it returns
+                                            </small>
+                                        }
                                     }
                                     <small class="text-muted d-block">@sub.Forecast.Note</small>
                                 }

@@ -942,11 +942,14 @@ message Subscription {
   SubscriptionForecast forecast = 37;
 }
 
-// Прогноз «сколько подписка отдаст, если израсходовать её полностью».
-// Считается по ТЕКУЩЕМУ окну: остаток процента относится именно к нему, поэтому
-// расход за всё время сюда подставлять нельзя (после сброса окна прогноз раздувается).
+// Прогноз «сколько подписка отдаст за оплаченный период, если использовать её полностью».
+// Два горизонта, и путать их нельзя:
+//   window_*  — текущее окно квоты (у MiniMax неделя), тот период, к которому относится
+//               remaining_percent. Это ВХОДНЫЕ данные оценки, а не её результат;
+//   projected_* — оплаченный период (месяц): ёмкость окна × число окон в периоде.
+// Сравнивать ёмкость одного недельного окна с monthly_price_usd нельзя — разные периоды.
 message SubscriptionForecast {
-  // Начало и конец окна: reset_at − длина окна и сам reset_at.
+  // Начало и конец ТЕКУЩЕГО ОКНА квоты: reset_at − длина окна и сам reset_at.
   string window_start_utc = 1;
   string window_end_utc = 2;
   // Расход наших токенов с начала окна — период, к которому относится остаток.
@@ -955,12 +958,22 @@ message SubscriptionForecast {
   string window_consumed_openrouter_cost_usd = 5;
   // Остаток окна, по которому считался прогноз.
   string remaining_percent = 6;
-  // Прогноз на 100% окна. Пустая строка = прогноз не строится (см. note).
+  // Прогноз на полное использование ОПЛАЧЕННОГО ПЕРИОДА. Пустая строка = не строится (см. note).
   string projected_total_tokens = 7;
   string projected_total_cost_usd = 8;
   string projected_total_openrouter_cost_usd = 9;
   bool is_reliable = 10;
   string note = 11;
+  // ISO-8601 duration одного окна квоты («P7D»). Пусто = провайдер длину не сообщает.
+  string window_length = 12;
+  // ISO-8601 duration оплаченного периода, к которому относится monthly_price_usd.
+  string period_length = 13;
+  // Сколько окон квоты укладывается в период (месяц / неделя ≈ 4.348).
+  string windows_per_period = 14;
+  // Ёмкость ОДНОГО окна — база пересчёта на период. Пусто = не посчитана.
+  string projected_window_tokens = 15;
+  string projected_window_cost_usd = 16;
+  string projected_window_openrouter_cost_usd = 17;
 }
 
 // Расход одной модели внутри подписки и его стоимость по двум наборам цен.

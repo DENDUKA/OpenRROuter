@@ -157,15 +157,24 @@ public sealed record SubscriptionSummary(
 }
 
 /// <summary>
-/// Прогноз на полное использование окна: сколько токенов и денег подписка отдаст,
-/// если израсходовать её целиком.
+/// Прогноз «сколько подписка отдаст за оплаченный период, если использовать её полностью».
 ///
-/// Считается по <b>текущему окну</b>, а не по всему накопленному расходу: процент
-/// остатка относится именно к окну, и смешивать его с расходом за всё время нельзя —
-/// после сброса окна такой прогноз завышался бы каждый раз.
+/// <para>
+/// Два разных горизонта, и путать их нельзя:
+/// </para>
+/// <list type="bullet">
+/// <item><see cref="WindowConsumedTokens"/> — расход с начала <b>текущего окна квоты</b>
+/// (у MiniMax это неделя), то есть тот период, к которому относится <see cref="RemainingPercent"/>.
+/// Это <b>входные данные</b> оценки, а не её результат.</item>
+/// <item><see cref="ProjectedTotalTokens"/> — ёмкость <b>оплаченного периода</b> (месяца):
+/// ёмкость одного окна, умноженная на число окон в периоде.</item>
+/// </list>
 ///
-/// <see cref="WindowConsumedTokens"/> — расход с начала окна, то есть тот же период,
-/// к которому относится <see cref="RemainingPercent"/>.
+/// <para>
+/// Раньше прогноз отдавал ёмкость одного окна, а на странице сравнивался с
+/// <c>monthly_price_usd</c>. При недельном окне и месячной цене это занижало результат
+/// примерно в 4.35 раза и давало ложный вердикт «подписка не окупается».
+/// </para>
 /// </summary>
 public sealed record SubscriptionForecast(
     DateTimeOffset? WindowStartUtc,
@@ -178,11 +187,23 @@ public sealed record SubscriptionForecast(
     decimal? ProjectedTotalCostUsd,
     decimal? ProjectedTotalOpenRouterCostUsd,
     bool IsReliable,
-    string? Note)
+    string? Note,
+    // --- Период оплаты (месяц) и его связь с окном квоты ---
+    /// <summary>Длина одного окна квоты; null — провайдер её не сообщает.</summary>
+    TimeSpan? WindowLength,
+    /// <summary>Длина оплаченного периода, к которому относится monthly_price_usd.</summary>
+    TimeSpan? PeriodLength,
+    /// <summary>Сколько окон квоты укладывается в оплаченный период (месяц / неделя ≈ 4.35).</summary>
+    decimal? WindowsPerPeriod,
+    /// <summary>Ёмкость одного окна в токенах — база для пересчёта на период.</summary>
+    decimal? ProjectedWindowTokens,
+    decimal? ProjectedWindowCostUsd,
+    decimal? ProjectedWindowOpenRouterCostUsd)
 {
     /// <summary>Прогноз не строится: нет окна или слишком мало израсходовано.</summary>
     public static SubscriptionForecast Unavailable(string note) =>
-        new(null, null, 0, null, null, null, null, null, null, false, note);
+        new(null, null, 0, null, null, null, null, null, null, false, note,
+            null, null, null, null, null, null);
 }
 
 public static class SubscriptionLimitKinds

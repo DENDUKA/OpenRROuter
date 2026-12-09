@@ -1205,6 +1205,36 @@ public sealed class InMemoryBillingRepository : IBillingRepository, IInMemoryBil
         return Task.FromResult(total);
     }
 
+    public Task<IReadOnlyList<SubscriptionModelLine>> GetModelUsageAsync(
+        IReadOnlyList<string> connectionIds,
+        DateTimeOffset fromUtc,
+        DateTimeOffset toUtc,
+        CancellationToken ct = default)
+    {
+        if (connectionIds.Count == 0)
+            return Task.FromResult<IReadOnlyList<SubscriptionModelLine>>([]);
+
+        var ids = connectionIds.ToHashSet(StringComparer.Ordinal);
+        // Каталога цен в памяти нет, поэтому стоимость не выводится (null), но расход
+        // и разбивка по моделям считаются — этого достаточно для тестов логики окна.
+        var lines = _subscriptionUsage.Values
+            .Where(r => ids.Contains(r.ConnectionId)
+                        && r.TimestampUtc >= fromUtc
+                        && r.TimestampUtc <= toUtc)
+            .GroupBy(r => new { r.Provider, r.Model })
+            .Select(g => new SubscriptionModelLine(
+                g.Key.Provider, g.Key.Model,
+                g.Sum(r => r.TokensInput), g.Sum(r => r.TokensOutput),
+                g.Sum(r => r.TokensCacheRead), g.Sum(r => r.TokensCacheCreation),
+                g.Sum(r => r.TokensReasoning), g.Count(), g.Count(r => r.Success),
+                new SubscriptionCost(null, null, null, null, null)))
+            .OrderByDescending(m => m.ConsumedInput + m.ConsumedOutput + m.ConsumedCacheRead
+                                    + m.ConsumedCacheCreation + m.ConsumedReasoning)
+            .ToList();
+
+        return Task.FromResult<IReadOnlyList<SubscriptionModelLine>>(lines);
+    }
+
     public Task<IReadOnlyList<SubscriptionRawData>> ListSubscriptionsRawAsync(CancellationToken ct = default)
     {
         DateTimeOffset? watermark = _usageWatermarks.IsEmpty

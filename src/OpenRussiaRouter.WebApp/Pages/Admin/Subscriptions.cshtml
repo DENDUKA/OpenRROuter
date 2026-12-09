@@ -43,6 +43,7 @@
                     <th title="How much more expensive OpenRouter would have been">Δ</th>
                     <th title="What you actually pay for this subscription per month — editable">Monthly price</th>
                     <th title="Remaining quota reported by the provider for the tightest window">Window used</th>
+                    <th title="How much the whole window delivers in tokens and money if fully used, based on the current window's spend">Projected at 100%</th>
                     <th title="Extrapolated total tokens available at 100% window usage">Capacity at 100%</th>
                     <th>Window</th><th>Resets</th><th>Last used</th><th>Data complete to</th>
                 </tr></thead>
@@ -101,6 +102,32 @@
                             </td>
 
                             <td>
+                                @if (sub.Forecast.IsReliable && sub.Forecast.ProjectedTotalTokens is { } projectedTokens)
+                                {
+                                    <strong>@Tok((long)projectedTokens)</strong>
+                                    <small class="text-muted d-block">
+                                        tokens ≈ @Usd(sub.Forecast.ProjectedTotalCostUsd) at our prices
+                                    </small>
+                                    @if (sub.Forecast.ProjectedTotalOpenRouterCostUsd is { } projectedOr)
+                                    {
+                                        <small class="text-muted d-block">≈ @Usd(projectedOr) at OpenRouter</small>
+                                    }
+                                    @if (sub.Forecast.PaysForSubscription(sub.MonthlyPriceUsd) is { } pays)
+                                    {
+                                        <span class="badge @(pays ? "badge-success" : "badge-danger")">
+                                            @(pays ? "covers" : "does not cover") @Usd(sub.MonthlyPriceUsd) plan
+                                        </span>
+                                    }
+                                    <small class="text-muted d-block">@sub.Forecast.Note</small>
+                                }
+                                else
+                                {
+                                    <span class="text-muted">—</span>
+                                    <small class="text-muted d-block">@(sub.Forecast.Note ?? "no forecast")</small>
+                                }
+                            </td>
+
+                            <td>
                                 @if (sub.UsedPercent is { } used)
                                 {
                                     <span class="badge @(used >= 90 ? "badge-danger" : used >= 75 ? "badge-warning" : "badge-success")">
@@ -136,7 +163,7 @@
                         </tr>
 
                         <tr>
-                            <td colspan="15" class="border-top-0 pt-2">
+                            <td colspan="16" class="border-top-0 pt-2">
                                 @if (sub.Models.Count == 0)
                                 {
                                     <span class="text-muted small">No usage collected for this subscription yet.</span>

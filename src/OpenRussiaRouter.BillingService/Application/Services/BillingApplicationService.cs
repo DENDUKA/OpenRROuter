@@ -968,6 +968,12 @@ public sealed partial class BillingApplicationService(
                     .GetConsumedTokensAsync([connectionId], fromUtc, toUtc, ct)
                     .GetAwaiter().GetResult());
 
+            // Прогноз на 100% строится по ТЕКУЩЕМУ окну: процент остатка относится именно
+            // к нему. Брать расход «за всё время» нельзя — после сброса окна он включал бы
+            // прошлые периоды и прогноз раздувался бы с каждой неделей.
+            var forecast = await BuildForecastAsync(
+                r, connectionId, estimate, repository, ct).ConfigureAwait(false);
+
             result.Add(new SubscriptionSummary(
                 r.Id, r.Vendor, r.Plan, r.MonthlyPriceUsd, r.LimitKind, r.LimitUnit, r.LimitValue,
                 r.ResetWindow, r.StartsAtUtc, r.EndsAtUtc, r.Status, r.ConnectionIds, r.Provider,
@@ -978,11 +984,104 @@ public sealed partial class BillingApplicationService(
                 estimate.WindowKey, estimate.RemainingPercent, estimate.WindowResetAtUtc,
                 estimate.QuotaCollectedAtUtc, estimate.EstimatedCapacityTokens,
                 estimate.CapacityIsReliable, estimate.Note,
-                r.DataWatermarkUtc, r.LastUsedAtUtc, r.Models));
+                r.DataWatermarkUtc, r.LastUsedAtUtc, r.Models, forecast));
         }
 
         return result;
     }
+
+    /// <summary>
+    /// Прогноз «сколько подписка отдаст, если израсходовать её полностью» в токенах и деньгах.
+    ///
+    /// Логика: расход с начала текущего окна делится на израсходованную долю окна.
+    /// Цена берётся по тем же ставкам каталога, что и фактический расход, поэтому
+    /// прогноз в деньгах — это масштабирование уже посчитанной стоимости.
+    ///
+    /// Прогноз не строится (<see cref="SubscriptionForecast.Unavailable"/>), если:
+    /// окно неизвестно (адаптер не отдал начало окна — длину окна знает только он),
+    /// израсходовано меньше <see cref="MinForecastUsedPercent"/> процентов (округление
+    /// процента до целых делает оценку кратной самой себе),
+    /// или за окно не набралось наших токенов (квоту мог израсходовать чужой трафик).
+    /// </summary>
+    private static async Task<SubscriptionForecast> BuildForecastAsync(
+        SubscriptionRawData raw,
+        string connectionId,
+        CapacityEstimate estimate,
+        IBillingRepository repository,
+        CancellationToken ct)
+    {
+        if (estimate.WindowStartUtc is not { } windowStart)
+            return SubscriptionForecast.Unavailable(
+                "Длину окна провайдер не сообщает — прогноз на 100% не строится.");
+
+        if (estimate.RemainingPercent is not { } remaining)
+            return SubscriptionForecast.Unavailable("Остаток окна от ноды ещё не получен.");
+
+        var usedPercent = 100m - remaining;
+        if (usedPercent < MinForecastUsedPercent)
+            return SubscriptionForecast.Unavailable(
+                $"Окно израсходовано на {usedPercent:0.#}% — процент округлён до целых, "
+                + "прогноз на таких объёмах ненадёжен.");
+
+        var windowEnd = estimate.WindowResetAtUtc;
+
+        // Расход за окно: то же соединение и тот же период, к которому относится процент.
+        var consumedInWindow = await repository
+            .GetConsumedTokensAsync([connectionId], windowStart, windowEnd ?? DateTimeOffset.UtcNow, ct)
+            .ConfigureAwait(false);
+
+        if (consumedInWindow <= 0)
+            return new SubscriptionForecast(
+                windowStart, windowEnd, 0, null, null, remaining, null, null, null, false,
+                "Квота окна израсходована, но наших токенов за это окно нет "
+                + "(часть квоты мог израсходовать чужой трафик на этой ноде).");
+
+        // Стоимость за окно — по тем же ставкам каталога и тому же калькулятору, что и факт,
+        // но только по строкам, попавшим в окно. Масштабировать общую стоимость нельзя:
+        // у моделей разные цены, и их пропорция внутри окна иная.
+        var windowModels = await repository
+            .GetModelUsageAsync([connectionId], windowStart, windowEnd ?? DateTimeOffset.UtcNow, ct)
+            .ConfigureAwait(false);
+
+        var windowCostOurs = SumCost(windowModels, m => m.Cost.CostUsd);
+        var windowCostOpenRouter = SumCost(windowModels, m => m.Cost.OpenRouterCostUsd);
+
+        var usedFraction = usedPercent / 100m;
+        var scale = 1m / usedFraction;
+
+        return new SubscriptionForecast(
+            windowStart,
+            windowEnd,
+            consumedInWindow,
+            windowCostOurs,
+            windowCostOpenRouter,
+            remaining,
+            BuildingBlocks.Money.MoneyRounding.Round(consumedInWindow * scale),
+            windowCostOurs is { } ours ? BuildingBlocks.Money.MoneyRounding.Round(ours * scale) : null,
+            windowCostOpenRouter is { } or ? BuildingBlocks.Money.MoneyRounding.Round(or * scale) : null,
+            true,
+            $"Прогноз по {usedPercent:0.#}% израсходованного окна "
+            + $"(с {windowStart:yyyy-MM-dd HH:mm} UTC): полная ёмкость окна.");
+    }
+
+    private static decimal? SumCost(
+        IReadOnlyList<SubscriptionModelLine> models,
+        Func<SubscriptionModelLine, decimal?> selector)
+    {
+        decimal total = 0;
+        var any = false;
+        foreach (var model in models)
+        {
+            if (selector(model) is not { } value) continue;
+            total += value;
+            any = true;
+        }
+
+        return any ? BuildingBlocks.Money.MoneyRounding.Round(total) : null;
+    }
+
+    /// <summary>Ниже этой доли прогноз не строится: процент приходит целым и ошибка кратна оценке.</summary>
+    private const decimal MinForecastUsedPercent = 5m;
 
     private static int MapStatusToStatusCode(string? status)
     {

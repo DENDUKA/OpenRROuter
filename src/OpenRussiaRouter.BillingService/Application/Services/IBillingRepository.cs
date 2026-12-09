@@ -185,6 +185,17 @@ public interface IBillingRepository
         DateTimeOffset toUtc,
         CancellationToken ct = default);
 
+    /// <summary>
+    /// Расход и стоимость в разрезе моделей за интервал <c>[fromUtc, toUtc]</c>.
+    /// Нужен прогнозу на 100%: стоимость окна нельзя получить масштабированием общей —
+    /// у моделей разные цены и их пропорция внутри окна иная.
+    /// </summary>
+    Task<IReadOnlyList<SubscriptionModelLine>> GetModelUsageAsync(
+        IReadOnlyList<string> connectionIds,
+        DateTimeOffset fromUtc,
+        DateTimeOffset toUtc,
+        CancellationToken ct = default);
+
     Task<DailyStatsResult> GetDailyStatsAsync(
         DateTimeOffset sinceUtc,
         IReadOnlyCollection<string>? excludeUserIds = null,

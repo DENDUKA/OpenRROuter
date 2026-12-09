@@ -220,7 +220,18 @@ public class BillingProvider(BillingGrpc.BillingServiceClient client)
                 ParseDecimal(m.OpenrouterOutputPricePerMillionUsd),
                 ParseDecimal(m.OpenrouterCachePricePerMillionUsd))).ToList(),
             ParseDecimal(s.ConsumedCostUsd),
-            ParseDecimal(s.OpenrouterCostUsd))).ToList();
+            ParseDecimal(s.OpenrouterCostUsd),
+            new SubscriptionForecast(
+                ParseUtc(s.Forecast.WindowStartUtc), ParseUtc(s.Forecast.WindowEndUtc),
+                s.Forecast.WindowConsumedTokens,
+                ParseDecimal(s.Forecast.WindowConsumedCostUsd),
+                ParseDecimal(s.Forecast.WindowConsumedOpenrouterCostUsd),
+                ParseDecimal(s.Forecast.RemainingPercent),
+                ParseDecimal(s.Forecast.ProjectedTotalTokens),
+                ParseDecimal(s.Forecast.ProjectedTotalCostUsd),
+                ParseDecimal(s.Forecast.ProjectedTotalOpenrouterCostUsd),
+                s.Forecast.IsReliable,
+                ParseText(s.Forecast.Note)))).ToList();
     }
 
     /// <summary>

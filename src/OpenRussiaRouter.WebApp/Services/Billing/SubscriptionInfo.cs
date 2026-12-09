@@ -40,7 +40,8 @@ public sealed record SubscriptionInfo(
     DateTimeOffset? LastUsedAtUtc,
     IReadOnlyList<SubscriptionModelLine> Models,
     decimal? ConsumedCostUsd,
-    decimal? OpenRouterCostUsd)
+    decimal? OpenRouterCostUsd,
+    SubscriptionForecast Forecast)
 {
     /// <summary>Все токены, израсходованные из подписки нашими ключами (включая неуспешные запросы).</summary>
     public long ConsumedTotalTokens =>
@@ -59,6 +60,38 @@ public sealed record SubscriptionInfo(
     /// </summary>
     public decimal? OpenRouterPremiumUsd =>
         ConsumedCostUsd is { } ours && OpenRouterCostUsd is { } theirs ? theirs - ours : null;
+}
+
+/// <summary>
+/// Прогноз «сколько подписка отдаст, если израсходовать её полностью» — по текущему окну.
+/// </summary>
+public sealed record SubscriptionForecast(
+    DateTimeOffset? WindowStartUtc,
+    DateTimeOffset? WindowEndUtc,
+    long WindowConsumedTokens,
+    decimal? WindowConsumedCostUsd,
+    decimal? WindowConsumedOpenRouterCostUsd,
+    decimal? RemainingPercent,
+    decimal? ProjectedTotalTokens,
+    decimal? ProjectedTotalCostUsd,
+    decimal? ProjectedTotalOpenRouterCostUsd,
+    bool IsReliable,
+    string? Note)
+{
+    /// <summary>
+    /// Сколько денег прогноз обещает сверх уже потраченного — «остаток ёмкости в деньгах».
+    /// null, если прогноз или стоимость не построены.
+    /// </summary>
+    public decimal? RemainingValueUsd =>
+        ProjectedTotalCostUsd is { } total && WindowConsumedCostUsd is { } spent
+            ? total - spent
+            : null;
+
+    /// <summary>Прогноз окупает месячную цену подписки?</summary>
+    public bool? PaysForSubscription(decimal monthlyPriceUsd) =>
+        ProjectedTotalCostUsd is { } total && monthlyPriceUsd > 0
+            ? total >= monthlyPriceUsd
+            : null;
 }
 
 /// <summary>

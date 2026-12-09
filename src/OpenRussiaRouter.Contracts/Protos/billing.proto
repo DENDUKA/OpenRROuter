@@ -938,6 +938,29 @@ message Subscription {
   string consumed_cost_usd = 35;
   // Та же величина по справочным ценам OpenRouter. Пустая строка = цен OpenRouter нет.
   string openrouter_cost_usd = 36;
+  // Прогноз на полное использование текущего окна подписки.
+  SubscriptionForecast forecast = 37;
+}
+
+// Прогноз «сколько подписка отдаст, если израсходовать её полностью».
+// Считается по ТЕКУЩЕМУ окну: остаток процента относится именно к нему, поэтому
+// расход за всё время сюда подставлять нельзя (после сброса окна прогноз раздувается).
+message SubscriptionForecast {
+  // Начало и конец окна: reset_at − длина окна и сам reset_at.
+  string window_start_utc = 1;
+  string window_end_utc = 2;
+  // Расход наших токенов с начала окна — период, к которому относится остаток.
+  int64 window_consumed_tokens = 3;
+  string window_consumed_cost_usd = 4;
+  string window_consumed_openrouter_cost_usd = 5;
+  // Остаток окна, по которому считался прогноз.
+  string remaining_percent = 6;
+  // Прогноз на 100% окна. Пустая строка = прогноз не строится (см. note).
+  string projected_total_tokens = 7;
+  string projected_total_cost_usd = 8;
+  string projected_total_openrouter_cost_usd = 9;
+  bool is_reliable = 10;
+  string note = 11;
 }
 
 // Расход одной модели внутри подписки и его стоимость по двум наборам цен.

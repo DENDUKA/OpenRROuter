@@ -132,7 +132,8 @@ public sealed record SubscriptionSummary(
     string? CapacityNote,
     DateTimeOffset? DataWatermarkUtc,
     DateTimeOffset? LastUsedAtUtc,
-    IReadOnlyList<SubscriptionModelLine> Models)
+    IReadOnlyList<SubscriptionModelLine> Models,
+    SubscriptionForecast Forecast)
 {
     /// <summary>Сумма наших цен по моделям; null, если ни у одной модели цены нет.</summary>
     public decimal? ConsumedCostUsd => SumOrNull(m => m.Cost.CostUsd);
@@ -153,6 +154,35 @@ public sealed record SubscriptionSummary(
 
         return any ? OpenRussiaRouter.BuildingBlocks.Money.MoneyRounding.Round(total) : null;
     }
+}
+
+/// <summary>
+/// Прогноз на полное использование окна: сколько токенов и денег подписка отдаст,
+/// если израсходовать её целиком.
+///
+/// Считается по <b>текущему окну</b>, а не по всему накопленному расходу: процент
+/// остатка относится именно к окну, и смешивать его с расходом за всё время нельзя —
+/// после сброса окна такой прогноз завышался бы каждый раз.
+///
+/// <see cref="WindowConsumedTokens"/> — расход с начала окна, то есть тот же период,
+/// к которому относится <see cref="RemainingPercent"/>.
+/// </summary>
+public sealed record SubscriptionForecast(
+    DateTimeOffset? WindowStartUtc,
+    DateTimeOffset? WindowEndUtc,
+    long WindowConsumedTokens,
+    decimal? WindowConsumedCostUsd,
+    decimal? WindowConsumedOpenRouterCostUsd,
+    decimal? RemainingPercent,
+    decimal? ProjectedTotalTokens,
+    decimal? ProjectedTotalCostUsd,
+    decimal? ProjectedTotalOpenRouterCostUsd,
+    bool IsReliable,
+    string? Note)
+{
+    /// <summary>Прогноз не строится: нет окна или слишком мало израсходовано.</summary>
+    public static SubscriptionForecast Unavailable(string note) =>
+        new(null, null, 0, null, null, null, null, null, null, false, note);
 }
 
 public static class SubscriptionLimitKinds

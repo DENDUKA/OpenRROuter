@@ -1438,7 +1438,21 @@ public sealed class GrpcBillingService(
                 DataWatermarkUtc = sub.DataWatermarkUtc?.ToString("O", CultureInfo.InvariantCulture) ?? string.Empty,
                 LastUsedAtUtc = sub.LastUsedAtUtc?.ToString("O", CultureInfo.InvariantCulture) ?? string.Empty,
                 ConsumedCostUsd = sub.ConsumedCostUsd?.ToString(CultureInfo.InvariantCulture) ?? string.Empty,
-                OpenrouterCostUsd = sub.OpenRouterCostUsd?.ToString(CultureInfo.InvariantCulture) ?? string.Empty
+                OpenrouterCostUsd = sub.OpenRouterCostUsd?.ToString(CultureInfo.InvariantCulture) ?? string.Empty,
+                Forecast = new Contracts.Grpc.Billing.V1.SubscriptionForecast
+                {
+                    WindowStartUtc = sub.Forecast.WindowStartUtc?.ToString("O", CultureInfo.InvariantCulture) ?? string.Empty,
+                    WindowEndUtc = sub.Forecast.WindowEndUtc?.ToString("O", CultureInfo.InvariantCulture) ?? string.Empty,
+                    WindowConsumedTokens = sub.Forecast.WindowConsumedTokens,
+                    WindowConsumedCostUsd = sub.Forecast.WindowConsumedCostUsd?.ToString(CultureInfo.InvariantCulture) ?? string.Empty,
+                    WindowConsumedOpenrouterCostUsd = sub.Forecast.WindowConsumedOpenRouterCostUsd?.ToString(CultureInfo.InvariantCulture) ?? string.Empty,
+                    RemainingPercent = sub.Forecast.RemainingPercent?.ToString(CultureInfo.InvariantCulture) ?? string.Empty,
+                    ProjectedTotalTokens = sub.Forecast.ProjectedTotalTokens?.ToString(CultureInfo.InvariantCulture) ?? string.Empty,
+                    ProjectedTotalCostUsd = sub.Forecast.ProjectedTotalCostUsd?.ToString(CultureInfo.InvariantCulture) ?? string.Empty,
+                    ProjectedTotalOpenrouterCostUsd = sub.Forecast.ProjectedTotalOpenRouterCostUsd?.ToString(CultureInfo.InvariantCulture) ?? string.Empty,
+                    IsReliable = sub.Forecast.IsReliable,
+                    Note = sub.Forecast.Note ?? string.Empty
+                }
             };
             item.ConnectionIds.AddRange(sub.ConnectionIds);
             item.Models.AddRange(sub.Models.Select(m => new SubscriptionModelUsage

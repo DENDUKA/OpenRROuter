@@ -135,67 +135,81 @@
                             <td>@(sub.DataWatermarkUtc?.ToLocalTime().ToString("g") ?? "—")</td>
                         </tr>
 
-                        <tr class="adm-subtable-head">
-                            <th colspan="15" class="pt-3">
-                                Usage by model — @sub.Models.Count model@(sub.Models.Count == 1 ? "" : "s")
-                            </th>
+                        <tr>
+                            <td colspan="15" class="border-top-0 pt-2">
+                                @if (sub.Models.Count == 0)
+                                {
+                                    <span class="text-muted small">No usage collected for this subscription yet.</span>
+                                }
+                                else
+                                {
+                                    @* <details>: раскрытие работает без JS (Bootstrap JS в проекте не подключён),
+                                       доступно с клавиатуры и корректно читается скринридером. *@
+                                    <details class="adm-models">
+                                        <summary class="adm-models-summary">
+                                            Usage by model — <strong>@sub.Models.Count</strong> model@(sub.Models.Count == 1 ? "" : "s")
+                                            · @Tok(sub.ConsumedTotalTokens) tokens
+                                            · @Usd(sub.ConsumedCostUsd)
+                                            @if (sub.OpenRouterCostUsd is { } orCost)
+                                            {
+                                                <span class="text-muted">vs @Usd(orCost) at OpenRouter</span>
+                                            }
+                                        </summary>
+                                        <div class="table-responsive mt-2">
+                                            <table class="table table-sm mb-0">
+                                                <thead><tr>
+                                                    <th>Provider</th><th>Model</th>
+                                                    <th>Requests</th>
+                                                    <th>Consumed tokens</th>
+                                                    <th>in / out / cache / reason</th>
+                                                    <th>Our price $/1M (in · out · cache)</th>
+                                                    <th>Our cost</th>
+                                                    <th title="What the same traffic would cost at OpenRouter reference prices">OpenRouter $/1M (in · out · cache)</th>
+                                                    <th>At OpenRouter</th>
+                                                    <th>Δ</th>
+                                                </tr></thead>
+                                                <tbody>
+                                                    @foreach (var line in sub.Models)
+                                                    {
+                                                        var delta = line.CostUsd is { } ours && line.OpenRouterCostUsd is { } theirs
+                                                            ? theirs - ours
+                                                            : (decimal?)null;
+                                                        <tr>
+                                                            <td>@line.Provider</td>
+                                                            <td><code>@line.Model</code></td>
+                                                            <td>@Tok(line.ConsumedRequests)</td>
+                                                            <td><strong>@Tok(line.ConsumedTotalTokens)</strong></td>
+                                                            <td>
+                                                                <small class="text-muted">
+                                                                    @Tok(line.ConsumedInput) / @Tok(line.ConsumedOutput) /
+                                                                    @Tok(line.ConsumedCacheRead) / @Tok(line.ConsumedReasoning)
+                                                                </small>
+                                                            </td>
+                                                            <td><small class="text-muted">@PerM(line.InputPricePerMillionUsd) · @PerM(line.OutputPricePerMillionUsd) · @PerM(line.CachePricePerMillionUsd)</small></td>
+                                                            <td>@Usd(line.CostUsd)</td>
+                                                            <td>
+                                                                <small class="text-muted">@PerM(line.OpenRouterInputPricePerMillionUsd) · @PerM(line.OpenRouterOutputPricePerMillionUsd) · @PerM(line.OpenRouterCachePricePerMillionUsd)</small>
+                                                            </td>
+                                                            <td>@Usd(line.OpenRouterCostUsd)</td>
+                                                            <td>
+                                                                @if (delta is { } d)
+                                                                {
+                                                                    <span class="badge @(d > 0 ? "badge-warning" : "badge-secondary")">@(d > 0 ? "+" : "")@d.ToString("0.00##", CultureInfo.InvariantCulture)</span>
+                                                                }
+                                                                else
+                                                                {
+                                                                    <span class="text-muted">—</span>
+                                                                }
+                                                            </td>
+                                                        </tr>
+                                                    }
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    </details>
+                                }
+                            </td>
                         </tr>
-                        <tr class="adm-subtable-head">
-                            <th>Provider</th><th>Model</th>
-                            <th>Requests</th>
-                            <th>Consumed tokens</th>
-                            <th>in / out / cache / reason</th>
-                            <th>Our price $/1M (in · out · cache)</th>
-                            <th>Our cost</th>
-                            <th title="What the same traffic would cost at OpenRouter reference prices">OpenRouter $/1M (in · out · cache)</th>
-                            <th>At OpenRouter</th>
-                            <th>Δ</th>
-                            <th colspan="5"></th>
-                        </tr>
-                        @if (sub.Models.Count == 0)
-                        {
-                            <tr>
-                                <td colspan="15" class="text-muted">No usage collected for this subscription yet.</td>
-                            </tr>
-                        }
-                        else
-                        {
-                            @foreach (var line in sub.Models)
-                            {
-                                var delta = line.CostUsd is { } ours && line.OpenRouterCostUsd is { } theirs
-                                    ? theirs - ours
-                                    : (decimal?)null;
-                                <tr>
-                                    <td>@line.Provider</td>
-                                    <td><code>@line.Model</code></td>
-                                    <td>@Tok(line.ConsumedRequests)</td>
-                                    <td><strong>@Tok(line.ConsumedTotalTokens)</strong></td>
-                                    <td>
-                                        <small class="text-muted">
-                                            @Tok(line.ConsumedInput) / @Tok(line.ConsumedOutput) /
-                                            @Tok(line.ConsumedCacheRead) / @Tok(line.ConsumedReasoning)
-                                        </small>
-                                    </td>
-                                    <td><small class="text-muted">@PerM(line.InputPricePerMillionUsd) · @PerM(line.OutputPricePerMillionUsd) · @PerM(line.CachePricePerMillionUsd)</small></td>
-                                    <td>@Usd(line.CostUsd)</td>
-                                    <td>
-                                        <small class="text-muted">@PerM(line.OpenRouterInputPricePerMillionUsd) · @PerM(line.OpenRouterOutputPricePerMillionUsd) · @PerM(line.OpenRouterCachePricePerMillionUsd)</small>
-                                    </td>
-                                    <td>@Usd(line.OpenRouterCostUsd)</td>
-                                    <td>
-                                        @if (delta is { } d)
-                                        {
-                                            <span class="badge @(d > 0 ? "badge-warning" : "badge-secondary")">@(d > 0 ? "+" : "")@d.ToString("0.00##", CultureInfo.InvariantCulture)</span>
-                                        }
-                                        else
-                                        {
-                                            <span class="text-muted">—</span>
-                                        }
-                                    </td>
-                                    <td colspan="5"></td>
-                                </tr>
-                            }
-                        }
                     }
                 </tbody>
             </table>

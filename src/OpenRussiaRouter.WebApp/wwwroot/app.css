@@ -1105,6 +1105,30 @@ code.d-block {
 .adm-card-header--split > .adm-btn-row { margin-top: 0; }
 .adm-card-body { padding: var(--spacing-lg); }
 
+/* Раскрывающийся список моделей подписки (/admin/subscriptions).
+   Сделан на <details>, а не на Bootstrap collapse: Bootstrap JS в проекте не подключён,
+   а нативный <details> работает без JS и доступен с клавиатуры из коробки.
+   Маркер убираем только с summary в браузерах с list-style, но оставляем
+   собственный индикатор, чтобы состояние раскрытия было видно. */
+.adm-models > summary { cursor: pointer; }
+.adm-models > summary::marker,
+.adm-models > summary::-webkit-details-marker { content: ""; }
+.adm-models-summary {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
+  padding: 8px 10px; border: 1px solid var(--color-hairline); border-radius: var(--radius-md);
+  background: var(--color-canvas-soft); font-size: 13px;
+}
+.adm-models-summary:hover { border-color: var(--color-body-mid); }
+.adm-models-summary::before {
+  content: "▸"; display: inline-block; font-size: 12px; color: var(--color-body);
+  transition: transform .15s ease;
+}
+.adm-models[open] > .adm-models-summary::before { transform: rotate(90deg); }
+.adm-models-summary:focus-visible { outline: 2px solid var(--color-info); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  .adm-models-summary::before { transition: none; }
+}
+
 .adm-info-row { display: flex; align-items: center; gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--color-hairline); font-size: 14px; }
 .adm-info-row:last-child { border-bottom: none; }
 .adm-info-label { width: 140px; flex-shrink: 0; color: var(--color-body); font-size: 13px; }

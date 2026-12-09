@@ -1,0 +1,95 @@
+@page "/admin/subscriptions"
+@model Admin.SubscriptionsModel
+@{ Layout = "~/Pages/Shared/_AdminLayout.cshtml"; ViewData["Title"] = "Subscriptions - Admin"; }
+
+<div class="adm-section-head">
+    <h2>Subscriptions</h2>
+    <p>Actual token spend per purchased subscription, counted from usage records for ORR keys only.</p>
+</div>
+
+@if (Model.ErrorMessage != null)
+{
+    <div class="alert alert-danger" role="alert">@Model.ErrorMessage</div>
+}
+
+<div class="adm-card">
+    <div class="adm-card-header">All Subscriptions</div>
+    <div class="adm-card-body">
+        @if (Model.Subscriptions.Count == 0)
+        {
+            <p class="text-muted">No subscriptions configured yet. Add one with <code>UpsertSubscription</code> and wait for the collector to poll its quota.</p>
+        }
+        else
+        {
+            <table class="table">
+                <thead><tr>
+                    <th>Vendor</th><th>Plan</th><th>Status</th>
+                    <th title="All tokens loaded onto the subscription by ORR keys, including failed requests">Consumed from subscription</th>
+                    <th title="Tokens clients were actually billed for">Billed to clients</th>
+                    <th title="Remaining quota reported by the provider for the tightest window">Window used</th>
+                    <th title="Extrapolated total tokens available at 100% window usage">Capacity at 100%</th>
+                    <th>Window</th><th>Resets</th><th>Last used</th><th>Data complete to</th>
+                </tr></thead>
+                <tbody>
+                    @foreach (var sub in Model.Subscriptions)
+                    {
+                        <tr>
+                            <td>@sub.Vendor</td>
+                            <td>@sub.Plan</td>
+                            <td><span class="badge @(sub.Status == "active" ? "badge-success" : "badge-secondary")">@sub.Status</span></td>
+
+                            <td>
+                                <strong>@sub.ConsumedTotalTokens.ToString("N0")</strong>
+                                <small class="text-muted d-block">
+                                    in @sub.ConsumedInput.ToString("N0") · out @sub.ConsumedOutput.ToString("N0") ·
+                                    cache r @sub.ConsumedCacheRead.ToString("N0") · w @sub.ConsumedCacheCreation.ToString("N0") ·
+                                    reason @sub.ConsumedReasoning.ToString("N0")
+                                </small>
+                                <small class="text-muted">@sub.ConsumedRequests.ToString("N0") requests</small>
+                            </td>
+
+                            <td>
+                                <strong>@sub.BilledTotalTokens.ToString("N0")</strong>
+                                <small class="text-muted d-block">@sub.BilledRequests.ToString("N0") requests</small>
+                            </td>
+
+                            <td>
+                                @if (sub.UsedPercent is { } used)
+                                {
+                                    <span class="badge @(used >= 90 ? "badge-danger" : used >= 75 ? "badge-warning" : "badge-success")">
+                                        @used.ToString("0.#")% used
+                                    </span>
+                                    <small class="text-muted d-block">@sub.RemainingPercent!.Value.ToString("0.#")% left</small>
+                                    <small class="text-muted d-block">@(sub.QuotaCollectedAtUtc?.ToLocalTime().ToString("g") ?? "—")</small>
+                                }
+                                else
+                                {
+                                    <span class="text-muted">no quota data</span>
+                                    <small class="text-muted d-block">@(sub.CapacityNote ?? "no adapter for this vendor")</small>
+                                }
+                            </td>
+
+                            <td>
+                                @if (sub.CapacityIsReliable && sub.EstimatedCapacityTokens is { } capacity)
+                                {
+                                    <strong>~@capacity.ToString("N0")</strong>
+                                    <small class="text-muted d-block">estimate@(string.IsNullOrWhiteSpace(sub.CapacityNote) ? "" : $": {sub.CapacityNote}")</small>
+                                }
+                                else
+                                {
+                                    <span class="text-muted">—</span>
+                                    <small class="text-muted d-block">@(sub.CapacityNote ?? "no quota adapter")</small>
+                                }
+                            </td>
+
+                            <td>@(sub.WindowKey ?? "—")</td>
+                            <td>@(sub.WindowResetAtUtc?.ToLocalTime().ToString("g") ?? "—")</td>
+                            <td>@(sub.LastUsedAtUtc?.ToLocalTime().ToString("g") ?? "—")</td>
+                            <td>@(sub.DataWatermarkUtc?.ToLocalTime().ToString("g") ?? "—")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    </div>
+</div>

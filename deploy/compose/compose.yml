@@ -68,6 +68,9 @@ services:
       ConnectionStrings__BillingDb: "Host=postgres;Port=5432;Database=openrussiarouter;Username=postgres;Password=${POSTGRES_PASSWORD};Pooling=true;MinPoolSize=5;MaxPoolSize=50;Connection Idle Lifetime=300"
       ServiceAuth__Tokens__apigateway: "${S2S_API_GATEWAY_TOKEN}"
       ServiceAuth__Tokens__webappadmin: "${S2S_WEBAPP_TOKEN}"
+      # Collector is a caller of the protected subscription-usage RPCs (IngestSubscriptionUsage,
+      # RecordQuotaSnapshots, SaveUsageWatermark); its policy lives in appsettings.json.
+      ServiceAuth__Tokens__collector: "${S2S_COLLECTOR_TOKEN}"
       Seq__Url: "http://seq:80"
     mem_limit: 512m
     cpus: 0.75
@@ -131,6 +134,10 @@ services:
       Kestrel__Endpoints__Grpc__Protocols: "Http2"
       GrpcServices__Billing: "http://billing-service:8080"
       GrpcServices__ControlPlane: "http://control-plane:8080"
+      # Required at startup: CollectorService refuses to boot without it because it calls
+      # Billing's protected subscription-usage RPCs.
+      ServiceAuth__BillingCaller: "collector"
+      ServiceAuth__Tokens__collector: "${S2S_COLLECTOR_TOKEN}"
       Seq__Url: "http://seq:80"
     mem_limit: 512m
     cpus: 0.75

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net.Http.Json;
 using System.Text.Json;
 
@@ -9,6 +10,7 @@ public sealed class NodeAdminClient(HttpClient httpClient) : INodeAdminClient
     private const string CombosPath = "/api/integrations/combos";
     private const string ProvidersWithModelsPath = "/api/integrations/providers/with-models";
     private const string ProviderQuotaPath = "/api/integrations/providers/quota";
+    private const string UsagePath = "/api/integrations/usage";
 
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
@@ -38,6 +40,20 @@ public sealed class NodeAdminClient(HttpClient httpClient) : INodeAdminClient
     {
         var path = includeInactive ? $"{ProviderQuotaPath}?includeInactive=true" : ProviderQuotaPath;
         return SendAsync<NodeProviderQuotaResponse>(endpoint, controlToken, path, cancellationToken);
+    }
+
+    public Task<NodeSubscriptionUsageResponse> GetSubscriptionUsageAsync(
+        Uri endpoint,
+        string controlToken,
+        DateTimeOffset since,
+        DateTimeOffset until,
+        int limit,
+        CancellationToken cancellationToken)
+    {
+        var path = $"{UsagePath}?since={Uri.EscapeDataString(since.ToString("O", CultureInfo.InvariantCulture))}"
+                   + $"&until={Uri.EscapeDataString(until.ToString("O", CultureInfo.InvariantCulture))}"
+                   + $"&limit={limit.ToString(CultureInfo.InvariantCulture)}";
+        return SendAsync<NodeSubscriptionUsageResponse>(endpoint, controlToken, path, cancellationToken);
     }
 
     private async Task<TResponse> SendAsync<TResponse>(

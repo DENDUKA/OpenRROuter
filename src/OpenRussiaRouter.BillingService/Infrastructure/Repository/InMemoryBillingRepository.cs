@@ -24,6 +24,11 @@ public sealed class InMemoryBillingRepository : IBillingRepository, IInMemoryBil
     private readonly Dictionary<string, YandexMetrikaOfflineConversion> _yandexMetrikaConversions = new(StringComparer.Ordinal);
     private readonly object _paymentSync = new();
 
+    private readonly ConcurrentDictionary<long, SubscriptionUsageInput> _subscriptionUsage = new();
+    private readonly ConcurrentDictionary<string, UpsertSubscriptionInput> _subscriptions = new(StringComparer.Ordinal);
+    private readonly ConcurrentBag<QuotaSnapshotInput> _quotaSnapshots = [];
+    private readonly ConcurrentDictionary<string, DateTimeOffset> _usageWatermarks = new(StringComparer.Ordinal);
+
     public Task<LedgerEntry> AddLedgerEntryAsync(LedgerEntry entry, CancellationToken ct = default)
     {
         var result = _ledgerByIdempotencyKey.GetOrAdd(entry.IdempotencyKey, entry);
@@ -1143,5 +1148,90 @@ public sealed class InMemoryBillingRepository : IBillingRepository, IInMemoryBil
             activeApiUsers,
             userUsages,
             newUsers));
+    }
+
+    public Task<(int Inserted, int Duplicates)> InsertSubscriptionUsageAsync(
+        string nodeId, IReadOnlyList<SubscriptionUsageInput> rows, CancellationToken ct = default)
+    {
+        var inserted = 0;
+        var duplicates = 0;
+        foreach (var row in rows)
+        {
+            if (_subscriptionUsage.TryAdd(row.UsageHistoryId, row)) inserted++;
+            else duplicates++;
+        }
+        return Task.FromResult((inserted, duplicates));
+    }
+
+    public Task<int> InsertQuotaSnapshotsAsync(
+        IReadOnlyList<QuotaSnapshotInput> snapshots, CancellationToken ct = default)
+    {
+        foreach (var snapshot in snapshots)
+            _quotaSnapshots.Add(snapshot);
+        return Task.FromResult(snapshots.Count);
+    }
+
+    public Task<DateTimeOffset?> GetUsageWatermarkAsync(string nodeId, CancellationToken ct = default) =>
+        Task.FromResult(_usageWatermarks.TryGetValue(nodeId, out var value) ? value : (DateTimeOffset?)null);
+
+    public Task SaveUsageWatermarkAsync(string nodeId, DateTimeOffset watermarkUtc, CancellationToken ct = default)
+    {
+        _usageWatermarks.AddOrUpdate(nodeId, watermarkUtc, (_, current) => watermarkUtc > current ? watermarkUtc : current);
+        return Task.CompletedTask;
+    }
+
+    public Task UpsertSubscriptionAsync(UpsertSubscriptionInput input, CancellationToken ct = default)
+    {
+        _subscriptions[input.Id] = input;
+        return Task.CompletedTask;
+    }
+
+    public Task<long> GetConsumedTokensAsync(
+        IReadOnlyList<string> connectionIds,
+        DateTimeOffset fromUtc,
+        DateTimeOffset toUtc,
+        CancellationToken ct = default)
+    {
+        if (connectionIds.Count == 0) return Task.FromResult(0L);
+
+        var ids = connectionIds.ToHashSet(StringComparer.Ordinal);
+        var total = _subscriptionUsage.Values
+            .Where(r => ids.Contains(r.ConnectionId)
+                        && r.TimestampUtc >= fromUtc
+                        && r.TimestampUtc <= toUtc)
+            .Sum(r => r.TokensInput + r.TokensOutput + r.TokensCacheRead
+                      + r.TokensCacheCreation + r.TokensReasoning);
+
+        return Task.FromResult(total);
+    }
+
+    public Task<IReadOnlyList<SubscriptionRawData>> ListSubscriptionsRawAsync(CancellationToken ct = default)
+    {
+        DateTimeOffset? watermark = _usageWatermarks.IsEmpty
+            ? null
+            : _usageWatermarks.Values.Min();
+
+        var result = _subscriptions.Values.Select(sub =>
+        {
+            var ids = sub.ConnectionIds.ToHashSet(StringComparer.Ordinal);
+            var rows = _subscriptionUsage.Values.Where(r => ids.Contains(r.ConnectionId)).ToList();
+            var ok = rows.Where(r => r.Success).ToList();
+            var snapshots = _quotaSnapshots.Where(s => ids.Contains(s.ConnectionId)).ToList();
+
+            return new SubscriptionRawData(
+                sub.Id, sub.Vendor, sub.Plan, sub.MonthlyPriceUsd, sub.LimitKind, sub.LimitUnit,
+                sub.LimitValue, sub.ResetWindow, sub.StartsAtUtc, sub.EndsAtUtc, sub.Status,
+                sub.ConnectionIds, rows.FirstOrDefault()?.Provider ?? "unknown",
+                rows.Sum(r => r.TokensInput), rows.Sum(r => r.TokensOutput),
+                rows.Sum(r => r.TokensCacheRead), rows.Sum(r => r.TokensCacheCreation),
+                rows.Sum(r => r.TokensReasoning), rows.Count,
+                ok.Sum(r => r.TokensInput), ok.Sum(r => r.TokensOutput),
+                ok.Sum(r => r.TokensCacheRead), ok.Sum(r => r.TokensCacheCreation),
+                ok.Sum(r => r.TokensReasoning), ok.Count,
+                snapshots, watermark,
+                rows.Count > 0 ? rows.Max(r => r.TimestampUtc) : null);
+        }).ToList();
+
+        return Task.FromResult<IReadOnlyList<SubscriptionRawData>>(result);
     }
 }

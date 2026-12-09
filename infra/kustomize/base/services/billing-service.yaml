@@ -49,6 +49,13 @@ spec:
                 secretKeyRef:
                   name: orr-s2s-secret
                   key: webappadmin-token
+            # Collector calls the protected subscription-usage RPCs (IngestSubscriptionUsage,
+            # RecordQuotaSnapshots, SaveUsageWatermark); its policy lives in appsettings.json.
+            - name: ServiceAuth__Tokens__collector
+              valueFrom:
+                secretKeyRef:
+                  name: orr-s2s-secret
+                  key: collector-token
           readinessProbe:
             httpGet:
               path: /health

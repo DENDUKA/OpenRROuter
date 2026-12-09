@@ -83,6 +83,10 @@ public sealed class GrpcBillingServiceIntegrationTests
     [InlineData("GrantStartBalance")]
     [InlineData("GrantFirstTopUpBonus")]
     [InlineData("SetPlatformSetting")]
+    [InlineData("IngestSubscriptionUsage")]
+    [InlineData("RecordQuotaSnapshots")]
+    [InlineData("SaveUsageWatermark")]
+    [InlineData("UpsertSubscription")]
     public async Task MutatingMethod_WithoutS2sToken_ReturnsUnauthenticated(string methodName)
     {
         await using var factory = BuildFactory();
@@ -285,6 +289,18 @@ public sealed class GrpcBillingServiceIntegrationTests
                 break;
             case "SetPlatformSetting":
                 await client.SetPlatformSettingAsync(new SetPlatformSettingRequest());
+                break;
+            case "IngestSubscriptionUsage":
+                await client.IngestSubscriptionUsageAsync(new IngestSubscriptionUsageRequest());
+                break;
+            case "RecordQuotaSnapshots":
+                await client.RecordQuotaSnapshotsAsync(new RecordQuotaSnapshotsRequest());
+                break;
+            case "SaveUsageWatermark":
+                await client.SaveUsageWatermarkAsync(new SaveUsageWatermarkRequest());
+                break;
+            case "UpsertSubscription":
+                await client.UpsertSubscriptionAsync(new UpsertSubscriptionRequest());
                 break;
             default:
                 throw new ArgumentOutOfRangeException(nameof(methodName), methodName, null);

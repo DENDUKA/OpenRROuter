@@ -1,4 +1,5 @@
 using System.Globalization;
+using OpenRussiaRouter.Contracts.Grpc.Billing.V1;
 using BillingGrpc = OpenRussiaRouter.Contracts.Grpc.Billing.V1.BillingService;
 using BillingTokenUsage = OpenRussiaRouter.Contracts.Grpc.Billing.V1.TokenUsage;
 
@@ -10,6 +11,7 @@ namespace OpenRussiaRouter.WebApp.Services.Billing;
 /// </summary>
 public class BillingProvider(BillingGrpc.BillingServiceClient client)
 {
+    private readonly BillingGrpc.BillingServiceClient _client = client;
     private readonly BillingCatalogProvider _catalog = new(client);
     private readonly BillingUsageProvider _usage = new(client);
     private readonly BillingPaymentsProvider _payments = new(client);
@@ -167,6 +169,46 @@ public class BillingProvider(BillingGrpc.BillingServiceClient client)
 
     public virtual Task<OpenRussiaRouter.Contracts.Billing.GrantFirstTopUpBonusResult> GrantFirstTopUpBonusAsync(string paymentId, CancellationToken cancellationToken = default)
         => _payments.GrantFirstTopUpBonusAsync(paymentId, cancellationToken);
+
+    // ── Subscriptions ────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Подписки с фактическим расходом токенов (только ключи ORR), остатком окна квоты
+    /// и оценкой полной ёмкости. RPC читающий — s2s-токен не требуется.
+    /// </summary>
+    public virtual async Task<IReadOnlyList<SubscriptionInfo>> ListSubscriptionsAsync(CancellationToken cancellationToken = default)
+    {
+        var response = await _client.ListSubscriptionsAsync(new ListSubscriptionsRequest(), cancellationToken: cancellationToken);
+        if (!string.IsNullOrWhiteSpace(response.ErrorCode))
+            throw new BillingException(response.ErrorCode);
+
+        static DateTimeOffset? ParseUtc(string value) => string.IsNullOrWhiteSpace(value)
+            ? null
+            : DateTimeOffset.Parse(value, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind);
+
+        static decimal? ParseDecimal(string value) => string.IsNullOrWhiteSpace(value)
+            ? null
+            : decimal.Parse(value, CultureInfo.InvariantCulture);
+
+        static string? ParseText(string value) => string.IsNullOrWhiteSpace(value) ? null : value;
+
+        return response.Subscriptions.Select(s => new SubscriptionInfo(
+            s.Id, s.Vendor, s.Plan,
+            decimal.Parse(s.MonthlyPriceUsd, CultureInfo.InvariantCulture),
+            s.LimitKind, s.LimitUnit, ParseDecimal(s.LimitValue),
+            ParseText(s.ResetWindow),
+            ParseUtc(s.StartsAtUtc), ParseUtc(s.EndsAtUtc),
+            s.Status, s.ConnectionIds.ToList(),
+            s.ConsumedInput, s.ConsumedOutput, s.ConsumedCacheRead, s.ConsumedCacheCreation,
+            s.ConsumedReasoning, s.ConsumedRequests,
+            s.BilledInput, s.BilledOutput, s.BilledCacheRead, s.BilledCacheCreation,
+            s.BilledReasoning, s.BilledRequests,
+            ParseText(s.WindowKey),
+            ParseDecimal(s.RemainingPercent), ParseUtc(s.WindowResetAtUtc), ParseUtc(s.QuotaCollectedAtUtc),
+            ParseDecimal(s.EstimatedCapacityTokens), s.CapacityIsReliable,
+            ParseText(s.CapacityNote),
+            ParseUtc(s.DataWatermarkUtc), ParseUtc(s.LastUsedAtUtc))).ToList();
+    }
 
     // ── Anomalies / Admin Requests ───────────────────────────────────────────
 

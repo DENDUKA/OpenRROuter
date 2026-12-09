@@ -47,6 +47,12 @@ service BillingService {
   rpc GetPromotionSettings (GetPromotionSettingsRequest) returns (GetPromotionSettingsResponse);
   rpc GrantFirstTopUpBonus (GrantFirstTopUpBonusRequest) returns (GrantFirstTopUpBonusResponse);
   rpc GetDailyStats (GetDailyStatsRequest) returns (GetDailyStatsResponse);
+  rpc IngestSubscriptionUsage (IngestSubscriptionUsageRequest) returns (IngestSubscriptionUsageResponse);
+  rpc RecordQuotaSnapshots (RecordQuotaSnapshotsRequest) returns (RecordQuotaSnapshotsResponse);
+  rpc GetUsageWatermark (GetUsageWatermarkRequest) returns (GetUsageWatermarkResponse);
+  rpc SaveUsageWatermark (SaveUsageWatermarkRequest) returns (SaveUsageWatermarkResponse);
+  rpc ListSubscriptions (ListSubscriptionsRequest) returns (ListSubscriptionsResponse);
+  rpc UpsertSubscription (UpsertSubscriptionRequest) returns (UpsertSubscriptionResponse);
 }
 
 message GetPlatformSettingRequest {
@@ -814,5 +820,142 @@ message GetDailyStatsResponse {
   int32 active_api_users = 4;
   repeated UserUsageStat user_usages = 5;
   repeated NewUserStat new_users = 6;
+}
+
+// Одна строка usage_history ноды OmniRoute, спроецированная на ORR-контракт.
+// usage_history_id — суррогатный ключ ноды и PK в billing.subscription_usage:
+// перекрытие окон при сборе не создаёт дубль.
+message SubscriptionUsageRow {
+  int64 usage_history_id = 1;
+  string connection_id = 2;
+  string provider = 3;
+  string model = 4;
+  string account_label = 5;
+  string api_key_id = 6;
+  string api_key_name = 7;
+  int64 tokens_input = 8;
+  int64 tokens_output = 9;
+  int64 tokens_cache_read = 10;
+  int64 tokens_cache_creation = 11;
+  int64 tokens_reasoning = 12;
+  bool success = 13;
+  string status = 14;
+  string usage_provenance = 15;
+  string timestamp_utc = 16;
+}
+
+message IngestSubscriptionUsageRequest {
+  string node_id = 1;
+  repeated SubscriptionUsageRow rows = 2;
+}
+
+message IngestSubscriptionUsageResponse {
+  bool succeeded = 1;
+  int32 inserted = 2;
+  int32 duplicates = 3;
+  string error_code = 4;
+}
+
+message QuotaSnapshot {
+  string connection_id = 1;
+  string window_key = 2;
+  string remaining_percent = 3;
+  string reset_at_utc = 4;
+}
+
+message RecordQuotaSnapshotsRequest {
+  string node_id = 1;
+  repeated QuotaSnapshot snapshots = 2;
+}
+
+message RecordQuotaSnapshotsResponse {
+  bool succeeded = 1;
+  int32 inserted = 2;
+  string error_code = 3;
+}
+
+message GetUsageWatermarkRequest {
+  string node_id = 1;
+}
+
+message GetUsageWatermarkResponse {
+  // Пустая строка = сбор по этой ноде ещё не начинался.
+  string watermark_utc = 1;
+}
+
+message SaveUsageWatermarkRequest {
+  string node_id = 1;
+  string watermark_utc = 2;
+}
+
+message SaveUsageWatermarkResponse {
+  bool succeeded = 1;
+  string error_code = 2;
+}
+
+message Subscription {
+  string id = 1;
+  string vendor = 2;
+  string plan = 3;
+  string monthly_price_usd = 4;
+  string limit_kind = 5;
+  string limit_unit = 6;
+  string limit_value = 7;
+  string reset_window = 8;
+  string starts_at_utc = 9;
+  string ends_at_utc = 10;
+  string status = 11;
+  repeated string connection_ids = 12;
+  // Израсходовано из подписки: все строки наших ключей, включая неуспешные.
+  int64 consumed_input = 13;
+  int64 consumed_output = 14;
+  int64 consumed_cache_read = 15;
+  int64 consumed_cache_creation = 16;
+  int64 consumed_reasoning = 17;
+  int64 consumed_requests = 18;
+  // Получено от клиентов: только success=true.
+  int64 billed_input = 19;
+  int64 billed_output = 20;
+  int64 billed_cache_read = 21;
+  int64 billed_cache_creation = 22;
+  int64 billed_reasoning = 23;
+  int64 billed_requests = 24;
+  // Квота и оценка ёмкости — интерпретируются адаптером подписки.
+  string window_key = 25;
+  string remaining_percent = 26;
+  string window_reset_at_utc = 27;
+  string quota_collected_at_utc = 28;
+  string estimated_capacity_tokens = 29;
+  bool capacity_is_reliable = 30;
+  string capacity_note = 31;
+  string data_watermark_utc = 32;
+  string last_used_at_utc = 33;
+}
+
+message ListSubscriptionsRequest {}
+
+message ListSubscriptionsResponse {
+  repeated Subscription subscriptions = 1;
+  string error_code = 2;
+}
+
+message UpsertSubscriptionRequest {
+  string id = 1;
+  string vendor = 2;
+  string plan = 3;
+  string monthly_price_usd = 4;
+  string limit_kind = 5;
+  string limit_unit = 6;
+  string limit_value = 7;
+  string reset_window = 8;
+  string starts_at_utc = 9;
+  string ends_at_utc = 10;
+  string status = 11;
+  repeated string connection_ids = 12;
+}
+
+message UpsertSubscriptionResponse {
+  bool succeeded = 1;
+  string error_code = 2;
 }
 

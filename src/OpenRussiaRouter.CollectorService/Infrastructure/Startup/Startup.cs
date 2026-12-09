@@ -8,6 +8,7 @@ using OpenRussiaRouter.CollectorService.Application.Collection;
 using OpenRussiaRouter.CollectorService.Application.NodeAdmin;
 using OpenRussiaRouter.CollectorService.Application.OpenRouter;
 using OpenRussiaRouter.CollectorService.Application.Quota;
+using OpenRussiaRouter.CollectorService.Application.Usage;
 using OpenRussiaRouter.CollectorService.Infrastructure.Grpc;
 using OpenRussiaRouter.Contracts.Grpc.ControlPlane.V1;
 using BillingGrpc = OpenRussiaRouter.Contracts.Grpc.Billing.V1.BillingService;
@@ -25,6 +26,11 @@ public static class Startup
 
         services.AddOptions<CollectorOptions>()
             .Bind(configuration.GetSection("Collector"))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+
+        services.AddOptions<UsageCollectorOptions>()
+            .Bind(configuration.GetSection("UsageCollector"))
             .ValidateDataAnnotations()
             .ValidateOnStart();
 
@@ -50,6 +56,13 @@ public static class Startup
             .AddInterceptor(() => new GrpcDeadlineInterceptor(grpcCallDeadline));
 
         var billingUrl = configuration["GrpcServices:Billing"] ?? "http://localhost:5002";
+        var billingS2sCaller = configuration["ServiceAuth:BillingCaller"] ?? "collector";
+        var billingS2sToken = configuration["ServiceAuth:Tokens:collector"];
+        if (string.IsNullOrWhiteSpace(billingS2sToken))
+        {
+            throw new InvalidOperationException(
+                "ServiceAuth:Tokens:collector is required for CollectorService.");
+        }
         services.AddGrpcClient<BillingGrpc.BillingServiceClient>(o => o.Address = new Uri(billingUrl))
             .ConfigureChannel(o =>
             {
@@ -60,14 +73,18 @@ public static class Startup
                     KeepAlivePingTimeout = TimeSpan.FromSeconds(30),
                 };
             })
-            .AddInterceptor(() => new GrpcDeadlineInterceptor(grpcCallDeadline));
+            .AddInterceptor(() => new GrpcDeadlineInterceptor(grpcCallDeadline))
+            .AddInterceptor(() => new ServiceAuthClientInterceptor(billingS2sCaller, billingS2sToken));
         services.AddSingleton<IBillingModelCatalogProvider, GrpcBillingModelCatalogProvider>();
+        services.AddSingleton<IBillingUsageSink, GrpcBillingUsageSink>();
+        services.AddSingleton<SubscriptionUsageCollector>();
 
         services.AddHostedService<NodePollingWorker>();
 
         services.AddSingleton<QuotaSnapshotStore>();
         services.AddSingleton<NodeQuotaCollector>();
         services.AddSingleton<ProviderQuotaMeter>();
+        services.AddHostedService<SubscriptionUsagePollingWorker>();
 
         services.AddSingleton<OpenRouterCatalogStore>();
 

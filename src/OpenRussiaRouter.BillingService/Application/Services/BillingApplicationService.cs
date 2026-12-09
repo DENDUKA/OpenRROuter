@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using OpenRussiaRouter.BillingService.Domain.Entities;
 using OpenRussiaRouter.BillingService.Domain.Enums;
+using OpenRussiaRouter.BillingService.Application.Subscriptions;
 using OpenRussiaRouter.BillingService.Infrastructure.Telegram;
 using OpenRussiaRouter.BuildingBlocks.Analytics;
 using OpenRussiaRouter.BuildingBlocks.Common;
@@ -23,8 +24,12 @@ public sealed partial class BillingApplicationService(
     FxQuoteService? fxQuoteService = null,
     IOptions<PaymentOptions>? paymentOptions = null,
     IProductAnalytics? productAnalytics = null,
-    ITelegramBotNotifier? telegramBotNotifier = null)
+    ITelegramBotNotifier? telegramBotNotifier = null,
+    SubscriptionQuotaAdapterRegistry? quotaAdapters = null)
 {
+    private readonly SubscriptionQuotaAdapterRegistry _quotaAdapters =
+        quotaAdapters ?? new SubscriptionQuotaAdapterRegistry([new UnknownQuotaAdapter()]);
+
     public IBillingRepository Repository => repository;
 
     // Maps (pageNumber, filterKey) → last element's cursor for keyset pagination in ListAllTopUpsAsync.
@@ -887,6 +892,96 @@ public sealed partial class BillingApplicationService(
         CancellationToken ct = default)
     {
         return await repository.GetDailyStatsAsync(sinceUtc, excludeUserIds, newUserIds, ct).ConfigureAwait(false);
+    }
+
+    public async Task<IngestSubscriptionUsageResult> IngestSubscriptionUsageAsync(
+        string nodeId, IReadOnlyList<SubscriptionUsageInput> rows, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(nodeId))
+            throw new ArgumentException("Node id is required.", nameof(nodeId));
+        ArgumentNullException.ThrowIfNull(rows);
+
+        var (inserted, duplicates) = await repository
+            .InsertSubscriptionUsageAsync(nodeId, rows, ct).ConfigureAwait(false);
+
+        logger.LogInformation(
+            "Ingested subscription usage from {NodeId}: {Inserted} inserted, {Duplicates} duplicates",
+            nodeId, inserted, duplicates);
+
+        return new IngestSubscriptionUsageResult(inserted, duplicates);
+    }
+
+    public Task<int> RecordQuotaSnapshotsAsync(
+        string nodeId, IReadOnlyList<QuotaSnapshotInput> snapshots, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(nodeId))
+            throw new ArgumentException("Node id is required.", nameof(nodeId));
+        ArgumentNullException.ThrowIfNull(snapshots);
+        return repository.InsertQuotaSnapshotsAsync(snapshots, ct);
+    }
+
+    public Task<DateTimeOffset?> GetUsageWatermarkAsync(string nodeId, CancellationToken ct = default) =>
+        repository.GetUsageWatermarkAsync(nodeId, ct);
+
+    public Task SaveUsageWatermarkAsync(
+        string nodeId, DateTimeOffset watermarkUtc, CancellationToken ct = default) =>
+        repository.SaveUsageWatermarkAsync(nodeId, watermarkUtc, ct);
+
+    public async Task UpsertSubscriptionAsync(UpsertSubscriptionInput input, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        if (string.IsNullOrWhiteSpace(input.Id))
+            throw new ArgumentException("Subscription id is required.", nameof(input));
+        if (string.IsNullOrWhiteSpace(input.Vendor))
+            throw new ArgumentException("Vendor is required.", nameof(input));
+        if (string.IsNullOrWhiteSpace(input.Plan))
+            throw new ArgumentException("Plan is required.", nameof(input));
+        if (input.MonthlyPriceUsd < 0)
+            throw new ArgumentException("Subscription price must be >= 0.", nameof(input));
+        if (!SubscriptionLimitKinds.All.Contains(input.LimitKind))
+            throw new ArgumentException($"Unknown limit_kind '{input.LimitKind}'.", nameof(input));
+        if (!SubscriptionStatuses.All.Contains(input.Status))
+            throw new ArgumentException($"Unknown status '{input.Status}'.", nameof(input));
+
+        await repository.UpsertSubscriptionAsync(input, ct).ConfigureAwait(false);
+    }
+
+    public async Task<IReadOnlyList<SubscriptionSummary>> ListSubscriptionsAsync(CancellationToken ct = default)
+    {
+        var raw = await repository.ListSubscriptionsRawAsync(ct).ConfigureAwait(false);
+        var result = new List<SubscriptionSummary>(raw.Count);
+
+        foreach (var r in raw)
+        {
+            var adapter = _quotaAdapters.Resolve(r.Provider);
+            var connectionId = r.ConnectionIds.FirstOrDefault() ?? string.Empty;
+
+            // Числитель оценки берём ровно за интервал снапшотов выбранного окна —
+            // за «всё время» ёмкость завышалась бы в разы и зависела от lookback коллектора.
+            // Делегат синхронный по контракту адаптера; вызывается один раз на подписку
+            // и только на чтении (админская страница), поэтому блокирующее ожидание здесь
+            // допустимо — в ASP.NET Core нет SynchronizationContext, дедлок невозможен.
+            var estimate = adapter.Estimate(
+                connectionId,
+                r.Snapshots,
+                (fromUtc, toUtc) => repository
+                    .GetConsumedTokensAsync([connectionId], fromUtc, toUtc, ct)
+                    .GetAwaiter().GetResult());
+
+            result.Add(new SubscriptionSummary(
+                r.Id, r.Vendor, r.Plan, r.MonthlyPriceUsd, r.LimitKind, r.LimitUnit, r.LimitValue,
+                r.ResetWindow, r.StartsAtUtc, r.EndsAtUtc, r.Status, r.ConnectionIds, r.Provider,
+                r.ConsumedInput, r.ConsumedOutput, r.ConsumedCacheRead, r.ConsumedCacheCreation,
+                r.ConsumedReasoning, r.ConsumedRequests,
+                r.BilledInput, r.BilledOutput, r.BilledCacheRead, r.BilledCacheCreation,
+                r.BilledReasoning, r.BilledRequests,
+                estimate.WindowKey, estimate.RemainingPercent, estimate.WindowResetAtUtc,
+                estimate.QuotaCollectedAtUtc, estimate.EstimatedCapacityTokens,
+                estimate.CapacityIsReliable, estimate.Note,
+                r.DataWatermarkUtc, r.LastUsedAtUtc));
+        }
+
+        return result;
     }
 
     private static int MapStatusToStatusCode(string? status)

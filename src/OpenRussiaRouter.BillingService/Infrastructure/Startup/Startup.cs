@@ -39,7 +39,12 @@ public static class Startup
         // operational settings and must never be reachable without s2s auth.
         "GrantStartBalance",
         "GrantFirstTopUpBonus",
-        "SetPlatformSetting"
+        "SetPlatformSetting",
+        // Subscription usage ingestion / watermark / справочник подписок.
+        "IngestSubscriptionUsage",
+        "RecordQuotaSnapshots",
+        "SaveUsageWatermark",
+        "UpsertSubscription"
     };
 
     public static IServiceCollection ConfigureServices(IServiceCollection services, IConfiguration configuration)
@@ -49,6 +54,15 @@ public static class Startup
             // TS-003: guard every mutating BillingService gRPC method with s2s auth.
             options.Interceptors.Add<ServiceAuthInterceptor>();
         });
+
+        // Адаптеры квот подписок. UnknownQuotaAdapter.CanHandle всегда true,
+        // поэтому он регистрируется последним — порядок важен.
+        services.AddSingleton<Application.Subscriptions.ISubscriptionQuotaAdapter,
+            Application.Subscriptions.MiniMaxQuotaAdapter>();
+        services.AddSingleton<Application.Subscriptions.ISubscriptionQuotaAdapter,
+            Application.Subscriptions.UnknownQuotaAdapter>();
+        services.AddSingleton(sp => new Application.Subscriptions.SubscriptionQuotaAdapterRegistry(
+            sp.GetServices<Application.Subscriptions.ISubscriptionQuotaAdapter>()));
         services.AddControllers();
         services.AddHealthChecks();
 

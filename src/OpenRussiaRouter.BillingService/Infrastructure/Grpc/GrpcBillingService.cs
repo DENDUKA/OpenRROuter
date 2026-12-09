@@ -1275,4 +1275,215 @@ public sealed class GrpcBillingService(
 
         return response;
     }
+
+    public override async Task<IngestSubscriptionUsageResponse> IngestSubscriptionUsage(
+        IngestSubscriptionUsageRequest request, ServerCallContext context)
+    {
+        var ct = context?.CancellationToken ?? CancellationToken.None;
+        try
+        {
+            var rows = request.Rows.Select(r => new SubscriptionUsageInput(
+                r.UsageHistoryId,
+                r.ConnectionId,
+                r.Provider,
+                r.Model,
+                string.IsNullOrWhiteSpace(r.AccountLabel) ? null : r.AccountLabel,
+                string.IsNullOrWhiteSpace(r.ApiKeyId) ? null : r.ApiKeyId,
+                string.IsNullOrWhiteSpace(r.ApiKeyName) ? null : r.ApiKeyName,
+                r.TokensInput,
+                r.TokensOutput,
+                r.TokensCacheRead,
+                r.TokensCacheCreation,
+                r.TokensReasoning,
+                r.Success,
+                string.IsNullOrWhiteSpace(r.Status) ? null : r.Status,
+                string.IsNullOrWhiteSpace(r.UsageProvenance) ? "unknown" : r.UsageProvenance,
+                DateTimeOffset.Parse(r.TimestampUtc, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind)))
+                .ToList();
+
+            var result = await billing.IngestSubscriptionUsageAsync(request.NodeId, rows, ct)
+                .ConfigureAwait(false);
+
+            return new IngestSubscriptionUsageResponse
+            {
+                Succeeded = true,
+                Inserted = result.Inserted,
+                Duplicates = result.Duplicates
+            };
+        }
+        catch (ArgumentException ex)
+        {
+            logger.LogWarning(ex, "IngestSubscriptionUsage rejected");
+            return new IngestSubscriptionUsageResponse { ErrorCode = ErrorCodes.ValidationFailed };
+        }
+        catch (FormatException ex)
+        {
+            logger.LogWarning(ex, "IngestSubscriptionUsage got malformed timestamp");
+            return new IngestSubscriptionUsageResponse { ErrorCode = ErrorCodes.ValidationFailed };
+        }
+    }
+
+    public override async Task<RecordQuotaSnapshotsResponse> RecordQuotaSnapshots(
+        RecordQuotaSnapshotsRequest request, ServerCallContext context)
+    {
+        var ct = context?.CancellationToken ?? CancellationToken.None;
+        try
+        {
+            var now = DateTimeOffset.UtcNow;
+            var snapshots = request.Snapshots.Select(s => new QuotaSnapshotInput(
+                s.ConnectionId,
+                s.WindowKey,
+                decimal.Parse(s.RemainingPercent, CultureInfo.InvariantCulture),
+                string.IsNullOrWhiteSpace(s.ResetAtUtc)
+                    ? null
+                    : DateTimeOffset.Parse(s.ResetAtUtc, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
+                now)).ToList();
+
+            var inserted = await billing.RecordQuotaSnapshotsAsync(request.NodeId, snapshots, ct)
+                .ConfigureAwait(false);
+
+            return new RecordQuotaSnapshotsResponse { Succeeded = true, Inserted = inserted };
+        }
+        catch (ArgumentException ex)
+        {
+            logger.LogWarning(ex, "RecordQuotaSnapshots rejected");
+            return new RecordQuotaSnapshotsResponse { ErrorCode = ErrorCodes.ValidationFailed };
+        }
+        catch (FormatException ex)
+        {
+            logger.LogWarning(ex, "RecordQuotaSnapshots got malformed numeric/timestamp");
+            return new RecordQuotaSnapshotsResponse { ErrorCode = ErrorCodes.ValidationFailed };
+        }
+    }
+
+    public override async Task<GetUsageWatermarkResponse> GetUsageWatermark(
+        GetUsageWatermarkRequest request, ServerCallContext context)
+    {
+        var watermark = await billing
+            .GetUsageWatermarkAsync(request.NodeId, context?.CancellationToken ?? CancellationToken.None)
+            .ConfigureAwait(false);
+
+        return new GetUsageWatermarkResponse
+        {
+            WatermarkUtc = watermark?.ToString("O", CultureInfo.InvariantCulture) ?? string.Empty
+        };
+    }
+
+    public override async Task<SaveUsageWatermarkResponse> SaveUsageWatermark(
+        SaveUsageWatermarkRequest request, ServerCallContext context)
+    {
+        try
+        {
+            await billing.SaveUsageWatermarkAsync(
+                request.NodeId,
+                DateTimeOffset.Parse(request.WatermarkUtc, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
+                context?.CancellationToken ?? CancellationToken.None).ConfigureAwait(false);
+
+            return new SaveUsageWatermarkResponse { Succeeded = true };
+        }
+        catch (ArgumentException ex)
+        {
+            logger.LogWarning(ex, "SaveUsageWatermark rejected");
+            return new SaveUsageWatermarkResponse { ErrorCode = ErrorCodes.ValidationFailed };
+        }
+        catch (FormatException ex)
+        {
+            logger.LogWarning(ex, "SaveUsageWatermark got malformed timestamp");
+            return new SaveUsageWatermarkResponse { ErrorCode = ErrorCodes.ValidationFailed };
+        }
+    }
+
+    public override async Task<ListSubscriptionsResponse> ListSubscriptions(
+        ListSubscriptionsRequest request, ServerCallContext context)
+    {
+        var subs = await billing
+            .ListSubscriptionsAsync(context?.CancellationToken ?? CancellationToken.None)
+            .ConfigureAwait(false);
+
+        var response = new ListSubscriptionsResponse();
+        foreach (var sub in subs)
+        {
+            var item = new Subscription
+            {
+                Id = sub.Id,
+                Vendor = sub.Vendor,
+                Plan = sub.Plan,
+                MonthlyPriceUsd = sub.MonthlyPriceUsd.ToString(CultureInfo.InvariantCulture),
+                LimitKind = sub.LimitKind,
+                LimitUnit = sub.LimitUnit,
+                LimitValue = sub.LimitValue?.ToString(CultureInfo.InvariantCulture) ?? string.Empty,
+                ResetWindow = sub.ResetWindow ?? string.Empty,
+                StartsAtUtc = sub.StartsAtUtc?.ToString("O", CultureInfo.InvariantCulture) ?? string.Empty,
+                EndsAtUtc = sub.EndsAtUtc?.ToString("O", CultureInfo.InvariantCulture) ?? string.Empty,
+                Status = sub.Status,
+                ConsumedInput = sub.ConsumedInput,
+                ConsumedOutput = sub.ConsumedOutput,
+                ConsumedCacheRead = sub.ConsumedCacheRead,
+                ConsumedCacheCreation = sub.ConsumedCacheCreation,
+                ConsumedReasoning = sub.ConsumedReasoning,
+                ConsumedRequests = sub.ConsumedRequests,
+                BilledInput = sub.BilledInput,
+                BilledOutput = sub.BilledOutput,
+                BilledCacheRead = sub.BilledCacheRead,
+                BilledCacheCreation = sub.BilledCacheCreation,
+                BilledReasoning = sub.BilledReasoning,
+                BilledRequests = sub.BilledRequests,
+                WindowKey = sub.WindowKey ?? string.Empty,
+                RemainingPercent = sub.RemainingPercent?.ToString(CultureInfo.InvariantCulture) ?? string.Empty,
+                WindowResetAtUtc = sub.WindowResetAtUtc?.ToString("O", CultureInfo.InvariantCulture) ?? string.Empty,
+                QuotaCollectedAtUtc = sub.QuotaCollectedAtUtc?.ToString("O", CultureInfo.InvariantCulture) ?? string.Empty,
+                EstimatedCapacityTokens = sub.EstimatedCapacityTokens?.ToString(CultureInfo.InvariantCulture) ?? string.Empty,
+                CapacityIsReliable = sub.CapacityIsReliable,
+                CapacityNote = sub.CapacityNote ?? string.Empty,
+                DataWatermarkUtc = sub.DataWatermarkUtc?.ToString("O", CultureInfo.InvariantCulture) ?? string.Empty,
+                LastUsedAtUtc = sub.LastUsedAtUtc?.ToString("O", CultureInfo.InvariantCulture) ?? string.Empty
+            };
+            item.ConnectionIds.AddRange(sub.ConnectionIds);
+            response.Subscriptions.Add(item);
+        }
+
+        return response;
+    }
+
+    public override async Task<UpsertSubscriptionResponse> UpsertSubscription(
+        UpsertSubscriptionRequest request, ServerCallContext context)
+    {
+        try
+        {
+            var input = new UpsertSubscriptionInput(
+                request.Id,
+                request.Vendor,
+                request.Plan,
+                decimal.Parse(request.MonthlyPriceUsd, CultureInfo.InvariantCulture),
+                request.LimitKind,
+                request.LimitUnit,
+                string.IsNullOrWhiteSpace(request.LimitValue)
+                    ? null
+                    : decimal.Parse(request.LimitValue, CultureInfo.InvariantCulture),
+                string.IsNullOrWhiteSpace(request.ResetWindow) ? null : request.ResetWindow,
+                string.IsNullOrWhiteSpace(request.StartsAtUtc)
+                    ? null
+                    : DateTimeOffset.Parse(request.StartsAtUtc, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
+                string.IsNullOrWhiteSpace(request.EndsAtUtc)
+                    ? null
+                    : DateTimeOffset.Parse(request.EndsAtUtc, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
+                request.Status,
+                request.ConnectionIds.ToArray());
+
+            await billing.UpsertSubscriptionAsync(
+                input, context?.CancellationToken ?? CancellationToken.None).ConfigureAwait(false);
+
+            return new UpsertSubscriptionResponse { Succeeded = true };
+        }
+        catch (ArgumentException ex)
+        {
+            logger.LogWarning(ex, "UpsertSubscription rejected");
+            return new UpsertSubscriptionResponse { ErrorCode = ErrorCodes.ValidationFailed };
+        }
+        catch (FormatException ex)
+        {
+            logger.LogWarning(ex, "UpsertSubscription got malformed numeric/timestamp");
+            return new UpsertSubscriptionResponse { ErrorCode = ErrorCodes.ValidationFailed };
+        }
+    }
 }

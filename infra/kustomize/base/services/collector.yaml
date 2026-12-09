@@ -39,6 +39,15 @@ spec:
               value: "http://billing-service:8080"
             - name: GrpcServices__ControlPlane
               value: "http://control-plane:8080"
+            # Required at startup: CollectorService refuses to boot without it because it calls
+            # Billing's protected subscription-usage RPCs.
+            - name: ServiceAuth__BillingCaller
+              value: "collector"
+            - name: ServiceAuth__Tokens__collector
+              valueFrom:
+                secretKeyRef:
+                  name: orr-s2s-secret
+                  key: collector-token
             - name: Collector__PerNodeTimeout
               value: "00:00:30"
 

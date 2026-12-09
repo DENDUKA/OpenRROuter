@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.Json.Serialization;
 
 namespace OpenRussiaRouter.CollectorService.Application.NodeAdmin;
 
@@ -81,6 +82,34 @@ public sealed record NodeProviderQuotaEntry
     public System.Text.Json.JsonElement? Usage { get; init; }
     public string? Error { get; init; }
 }
+
+/// <summary>Ответ ноды на <c>GET /api/integrations/usage</c>.</summary>
+public sealed record NodeSubscriptionUsageResponse(
+    IReadOnlyList<NodeSubscriptionUsageRow> Rows,
+    string? NextSince,
+    bool FullPage);
+
+/// <summary>
+/// Одна строка <c>usage_history</c> ноды. JSON ноды называет суррогатный ключ <c>id</c>,
+/// а время — <c>timestamp</c>; имена свойств ниже отражают ORR-контракт, а не wire-формат.
+/// </summary>
+public sealed record NodeSubscriptionUsageRow(
+    [property: JsonPropertyName("id")] long UsageHistoryId,
+    string ConnectionId,
+    string Provider,
+    string Model,
+    string? AccountLabel,
+    string? ApiKeyId,
+    string? ApiKeyName,
+    long TokensInput,
+    long TokensOutput,
+    long TokensCacheRead,
+    long TokensCacheCreation,
+    long TokensReasoning,
+    bool Success,
+    string? Status,
+    string UsageProvenance,
+    [property: JsonPropertyName("timestamp")] DateTimeOffset TimestampUtc);
 
 public sealed class NodeAdminException : Exception
 {

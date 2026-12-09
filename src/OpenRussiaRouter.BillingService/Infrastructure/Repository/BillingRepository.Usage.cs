@@ -616,4 +616,332 @@ public sealed partial class BillingRepository
         if (toUtc.HasValue) { conditions.Add("a.created_at_utc <= @ToUtc"); parameters.Add("ToUtc", toUtc.Value); }
         return conditions;
     }
+
+    public async Task<(int Inserted, int Duplicates)> InsertSubscriptionUsageAsync(
+        string nodeId, IReadOnlyList<SubscriptionUsageInput> rows, CancellationToken ct = default)
+    {
+        if (rows.Count == 0) return (0, 0);
+
+        using var connection = connectionFactory.CreateConnection();
+        var npgsqlConn = (Npgsql.NpgsqlConnection)connection;
+        await npgsqlConn.OpenAsync(ct).ConfigureAwait(false);
+        await using var transaction = await npgsqlConn.BeginTransactionAsync(ct).ConfigureAwait(false);
+
+        var inserted = 0;
+        var duplicates = 0;
+
+        foreach (var row in rows)
+        {
+            // ON CONFLICT DO NOTHING по PK usage_history_id: перекрытие окон при сборе
+            // не создаёт дубль, поэтому двойного учёта нет по построению.
+            var id = await connection.ExecuteScalarAsync<long?>(new CommandDefinition(
+                """
+                insert into billing.subscription_usage
+                    (usage_history_id, node_id, connection_id, provider, model, account_label,
+                     api_key_id, api_key_name, tokens_input, tokens_output, tokens_cache_read,
+                     tokens_cache_creation, tokens_reasoning, success, status, usage_provenance,
+                     timestamp_utc)
+                values
+                    (@UsageHistoryId, @NodeId, @ConnectionId, @Provider, @Model, @AccountLabel,
+                     @ApiKeyId, @ApiKeyName, @TokensInput, @TokensOutput, @TokensCacheRead,
+                     @TokensCacheCreation, @TokensReasoning, @Success, @Status, @UsageProvenance,
+                     @TimestampUtc)
+                on conflict (usage_history_id) do nothing
+                returning usage_history_id;
+                """,
+                new
+                {
+                    row.UsageHistoryId,
+                    NodeId = nodeId,
+                    row.ConnectionId,
+                    row.Provider,
+                    row.Model,
+                    row.AccountLabel,
+                    row.ApiKeyId,
+                    row.ApiKeyName,
+                    row.TokensInput,
+                    row.TokensOutput,
+                    row.TokensCacheRead,
+                    row.TokensCacheCreation,
+                    row.TokensReasoning,
+                    row.Success,
+                    row.Status,
+                    row.UsageProvenance,
+                    row.TimestampUtc
+                },
+                transaction,
+                cancellationToken: ct)).ConfigureAwait(false);
+
+            if (id is not null) inserted++;
+            else duplicates++;
+        }
+
+        await transaction.CommitAsync(ct).ConfigureAwait(false);
+        return (inserted, duplicates);
+    }
+
+    public async Task<int> InsertQuotaSnapshotsAsync(
+        IReadOnlyList<QuotaSnapshotInput> snapshots, CancellationToken ct = default)
+    {
+        if (snapshots.Count == 0) return 0;
+
+        using var connection = connectionFactory.CreateConnection();
+        var inserted = 0;
+
+        foreach (var snapshot in snapshots)
+        {
+            // Снапшот пишется только если такого же значения не было последнюю минуту:
+            // повторный цикл сбора иначе накапливал бы дубли и путал оценку ёмкости.
+            inserted += await connection.ExecuteAsync(new CommandDefinition(
+                """
+                insert into billing.subscription_quota_snapshots
+                    (connection_id, window_key, remaining_percent, reset_at_utc, collected_at_utc)
+                select @ConnectionId, @WindowKey, @RemainingPercent, @ResetAtUtc, @CollectedAtUtc
+                where not exists (
+                    select 1 from billing.subscription_quota_snapshots s
+                    where s.connection_id = @ConnectionId
+                      and s.window_key = @WindowKey
+                      and s.remaining_percent = @RemainingPercent
+                      and s.collected_at_utc > @CollectedAtUtc - interval '1 minute'
+                );
+                """,
+                new
+                {
+                    snapshot.ConnectionId,
+                    snapshot.WindowKey,
+                    snapshot.RemainingPercent,
+                    snapshot.ResetAtUtc,
+                    snapshot.CollectedAtUtc
+                },
+                cancellationToken: ct)).ConfigureAwait(false);
+        }
+
+        return inserted;
+    }
+
+    public async Task<DateTimeOffset?> GetUsageWatermarkAsync(string nodeId, CancellationToken ct = default)
+    {
+        using var connection = connectionFactory.CreateConnection();
+        // Npgsql 8 отдаёт timestamptz как DateTime (UTC), поэтому читаем DateTime и приводим явно.
+        var value = await connection.ExecuteScalarAsync<DateTime?>(new CommandDefinition(
+            "select watermark_utc from billing.usage_collection_cursor where node_id = @nodeId;",
+            new { nodeId },
+            cancellationToken: ct)).ConfigureAwait(false);
+
+        return value is null ? null : ToUtcOffset(value.Value);
+    }
+
+    public async Task SaveUsageWatermarkAsync(
+        string nodeId, DateTimeOffset watermarkUtc, CancellationToken ct = default)
+    {
+        using var connection = connectionFactory.CreateConnection();
+        await connection.ExecuteAsync(new CommandDefinition(
+            """
+            insert into billing.usage_collection_cursor (node_id, watermark_utc, updated_at_utc)
+            values (@nodeId, @watermarkUtc, now())
+            on conflict (node_id) do update set
+                watermark_utc  = greatest(billing.usage_collection_cursor.watermark_utc, excluded.watermark_utc),
+                updated_at_utc = now();
+            """,
+            new { nodeId, watermarkUtc },
+            cancellationToken: ct)).ConfigureAwait(false);
+    }
+
+    public async Task UpsertSubscriptionAsync(UpsertSubscriptionInput input, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+
+        using var connection = connectionFactory.CreateConnection();
+        var npgsqlConn = (Npgsql.NpgsqlConnection)connection;
+        await npgsqlConn.OpenAsync(ct).ConfigureAwait(false);
+        await using var transaction = await npgsqlConn.BeginTransactionAsync(ct).ConfigureAwait(false);
+
+        await connection.ExecuteAsync(new CommandDefinition(
+            """
+            insert into billing.subscriptions
+                (id, vendor, plan, monthly_price_usd, limit_kind, limit_unit, limit_value,
+                 reset_window, starts_at_utc, ends_at_utc, status, created_at_utc, updated_at_utc)
+            values
+                (@Id, @Vendor, @Plan, @MonthlyPriceUsd, @LimitKind, @LimitUnit, @LimitValue,
+                 @ResetWindow, @StartsAtUtc, @EndsAtUtc, @Status, now(), now())
+            on conflict (id) do update set
+                vendor = excluded.vendor,
+                plan = excluded.plan,
+                monthly_price_usd = excluded.monthly_price_usd,
+                limit_kind = excluded.limit_kind,
+                limit_unit = excluded.limit_unit,
+                limit_value = excluded.limit_value,
+                reset_window = excluded.reset_window,
+                starts_at_utc = excluded.starts_at_utc,
+                ends_at_utc = excluded.ends_at_utc,
+                status = excluded.status,
+                updated_at_utc = now();
+            """,
+            new
+            {
+                input.Id,
+                input.Vendor,
+                input.Plan,
+                input.MonthlyPriceUsd,
+                input.LimitKind,
+                input.LimitUnit,
+                input.LimitValue,
+                input.ResetWindow,
+                input.StartsAtUtc,
+                input.EndsAtUtc,
+                input.Status
+            },
+            transaction,
+            cancellationToken: ct)).ConfigureAwait(false);
+
+        await connection.ExecuteAsync(new CommandDefinition(
+            "delete from billing.subscription_connections where subscription_id = @Id and connection_id <> all(@ConnectionIds);",
+            new { input.Id, ConnectionIds = input.ConnectionIds.ToArray() },
+            transaction,
+            cancellationToken: ct)).ConfigureAwait(false);
+
+        foreach (var connectionId in input.ConnectionIds)
+        {
+            await connection.ExecuteAsync(new CommandDefinition(
+                """
+                insert into billing.subscription_connections (connection_id, subscription_id, created_at_utc, updated_at_utc)
+                values (@ConnectionId, @SubscriptionId, now(), now())
+                on conflict (connection_id) do update set
+                    subscription_id = excluded.subscription_id,
+                    updated_at_utc = now();
+                """,
+                new { ConnectionId = connectionId, SubscriptionId = input.Id },
+                transaction,
+                cancellationToken: ct)).ConfigureAwait(false);
+        }
+
+        await transaction.CommitAsync(ct).ConfigureAwait(false);
+    }
+
+    public async Task<IReadOnlyList<SubscriptionRawData>> ListSubscriptionsRawAsync(CancellationToken ct = default)
+    {
+        using var connection = connectionFactory.CreateConnection();
+
+        var subs = (await connection.QueryAsync<SubscriptionRow>(new CommandDefinition(
+            """
+            select id as Id, vendor as Vendor, plan as Plan, monthly_price_usd as MonthlyPriceUsd,
+                   limit_kind as LimitKind, limit_unit as LimitUnit, limit_value as LimitValue,
+                   reset_window as ResetWindow, starts_at_utc as StartsAtUtc, ends_at_utc as EndsAtUtc,
+                   status as Status
+            from billing.subscriptions order by vendor, plan, id;
+            """, cancellationToken: ct)).ConfigureAwait(false)).ToList();
+
+        var connections = (await connection.QueryAsync<SubscriptionConnectionRow>(new CommandDefinition(
+            """
+            select connection_id as ConnectionId, subscription_id as SubscriptionId
+            from billing.subscription_connections;
+            """, cancellationToken: ct)).ConfigureAwait(false))
+            .GroupBy(c => c.SubscriptionId, StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => g.Select(c => c.ConnectionId).ToList(), StringComparer.Ordinal);
+
+        var watermarks = (await connection.QueryAsync<UsageWatermarkRow>(new CommandDefinition(
+            "select node_id as NodeId, watermark_utc as WatermarkUtc from billing.usage_collection_cursor;",
+            cancellationToken: ct)).ConfigureAwait(false)).ToList();
+
+        DateTimeOffset? watermark = watermarks.Count > 0
+            ? watermarks.Min(w => ToUtcOffset(w.WatermarkUtc))
+            : null;
+
+        var result = new List<SubscriptionRawData>();
+
+        foreach (var sub in subs)
+        {
+            var ids = connections.TryGetValue(sub.Id, out var list) ? list : [];
+            if (ids.Count == 0)
+            {
+                result.Add(new SubscriptionRawData(
+                    sub.Id, sub.Vendor, sub.Plan, sub.MonthlyPriceUsd, sub.LimitKind, sub.LimitUnit,
+                    sub.LimitValue, sub.ResetWindow,
+                    sub.StartsAtUtc is null ? null : ToUtcOffset(sub.StartsAtUtc.Value),
+                    sub.EndsAtUtc is null ? null : ToUtcOffset(sub.EndsAtUtc.Value),
+                    sub.Status, ids, "unknown",
+                    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, [], watermark, null));
+                continue;
+            }
+
+            var usage = await connection.QuerySingleAsync<SubscriptionUsageAggregateRow>(new CommandDefinition(
+                """
+                select coalesce(sum(tokens_input), 0)          as ConsumedInput,
+                       coalesce(sum(tokens_output), 0)         as ConsumedOutput,
+                       coalesce(sum(tokens_cache_read), 0)     as ConsumedCacheRead,
+                       coalesce(sum(tokens_cache_creation), 0) as ConsumedCacheCreation,
+                       coalesce(sum(tokens_reasoning), 0)      as ConsumedReasoning,
+                       count(*)                                 as ConsumedRequests,
+                       coalesce(sum(tokens_input) filter (where success), 0)          as BilledInput,
+                       coalesce(sum(tokens_output) filter (where success), 0)         as BilledOutput,
+                       coalesce(sum(tokens_cache_read) filter (where success), 0)     as BilledCacheRead,
+                       coalesce(sum(tokens_cache_creation) filter (where success), 0) as BilledCacheCreation,
+                       coalesce(sum(tokens_reasoning) filter (where success), 0)      as BilledReasoning,
+                       count(*) filter (where success)                               as BilledRequests,
+                       max(timestamp_utc)                                            as LastUsedAtUtc,
+                       (array_agg(distinct provider))[1]                             as Provider
+                from billing.subscription_usage
+                where connection_id = any(@ids);
+                """, new { ids = ids.ToArray() }, cancellationToken: ct)).ConfigureAwait(false);
+
+            var snapshots = (await connection.QueryAsync<QuotaSnapshotRow>(new CommandDefinition(
+                """
+                select connection_id as ConnectionId, window_key as WindowKey,
+                       remaining_percent as RemainingPercent, reset_at_utc as ResetAtUtc,
+                       collected_at_utc as CollectedAtUtc
+                from billing.subscription_quota_snapshots
+                where connection_id = any(@ids)
+                order by collected_at_utc;
+                """, new { ids = ids.ToArray() }, cancellationToken: ct)).ConfigureAwait(false))
+                .Select(s => new QuotaSnapshotInput(
+                    s.ConnectionId,
+                    s.WindowKey,
+                    s.RemainingPercent,
+                    s.ResetAtUtc is null ? null : ToUtcOffset(s.ResetAtUtc.Value),
+                    ToUtcOffset(s.CollectedAtUtc)))
+                .ToList();
+
+            result.Add(new SubscriptionRawData(
+                sub.Id, sub.Vendor, sub.Plan, sub.MonthlyPriceUsd, sub.LimitKind, sub.LimitUnit,
+                sub.LimitValue, sub.ResetWindow,
+                sub.StartsAtUtc is null ? null : ToUtcOffset(sub.StartsAtUtc.Value),
+                sub.EndsAtUtc is null ? null : ToUtcOffset(sub.EndsAtUtc.Value),
+                sub.Status, ids, usage.Provider ?? "unknown",
+                usage.ConsumedInput, usage.ConsumedOutput, usage.ConsumedCacheRead,
+                usage.ConsumedCacheCreation, usage.ConsumedReasoning, usage.ConsumedRequests,
+                usage.BilledInput, usage.BilledOutput, usage.BilledCacheRead,
+                usage.BilledCacheCreation, usage.BilledReasoning, usage.BilledRequests,
+                snapshots, watermark,
+                usage.LastUsedAtUtc is null ? null : ToUtcOffset(usage.LastUsedAtUtc.Value)));
+        }
+
+        return result;
+    }
+
+    public async Task<long> GetConsumedTokensAsync(
+        IReadOnlyList<string> connectionIds,
+        DateTimeOffset fromUtc,
+        DateTimeOffset toUtc,
+        CancellationToken ct = default)
+    {
+        if (connectionIds.Count == 0) return 0;
+
+        using var connection = connectionFactory.CreateConnection();
+        return await connection.ExecuteScalarAsync<long>(new CommandDefinition(
+            """
+            select coalesce(sum(tokens_input + tokens_output + tokens_cache_read
+                                + tokens_cache_creation + tokens_reasoning), 0)
+            from billing.subscription_usage
+            where connection_id = any(@ids)
+              and timestamp_utc >= @fromUtc
+              and timestamp_utc <= @toUtc;
+            """,
+            new { ids = connectionIds.ToArray(), fromUtc, toUtc },
+            cancellationToken: ct)).ConfigureAwait(false);
+    }
+
+    private static DateTimeOffset ToUtcOffset(DateTime value) =>
+        value.Kind == DateTimeKind.Utc
+            ? new DateTimeOffset(value, TimeSpan.Zero)
+            : new DateTimeOffset(DateTime.SpecifyKind(value, DateTimeKind.Utc), TimeSpan.Zero);
 }

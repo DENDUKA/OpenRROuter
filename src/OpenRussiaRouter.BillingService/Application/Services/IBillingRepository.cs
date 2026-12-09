@@ -161,6 +161,30 @@ public interface IBillingRepository
     Task<ModelProvider?> GetModelProviderLogoAsync(string id, CancellationToken ct = default);
     Task DeleteModelProviderAsync(string id, CancellationToken ct = default);
 
+    Task<(int Inserted, int Duplicates)> InsertSubscriptionUsageAsync(
+        string nodeId, IReadOnlyList<SubscriptionUsageInput> rows, CancellationToken ct = default);
+
+    Task<int> InsertQuotaSnapshotsAsync(IReadOnlyList<QuotaSnapshotInput> snapshots, CancellationToken ct = default);
+
+    Task<DateTimeOffset?> GetUsageWatermarkAsync(string nodeId, CancellationToken ct = default);
+
+    Task SaveUsageWatermarkAsync(string nodeId, DateTimeOffset watermarkUtc, CancellationToken ct = default);
+
+    Task UpsertSubscriptionAsync(UpsertSubscriptionInput input, CancellationToken ct = default);
+
+    Task<IReadOnlyList<SubscriptionRawData>> ListSubscriptionsRawAsync(CancellationToken ct = default);
+
+    /// <summary>
+    /// Суммарный расход наших токенов по подключениям за интервал <c>[fromUtc, toUtc]</c>.
+    /// Нужен адаптеру квоты: знаменатель оценки — доля окна между двумя снапшотами,
+    /// поэтому числитель обязан покрывать ровно этот же интервал.
+    /// </summary>
+    Task<long> GetConsumedTokensAsync(
+        IReadOnlyList<string> connectionIds,
+        DateTimeOffset fromUtc,
+        DateTimeOffset toUtc,
+        CancellationToken ct = default);
+
     Task<DailyStatsResult> GetDailyStatsAsync(
         DateTimeOffset sinceUtc,
         IReadOnlyCollection<string>? excludeUserIds = null,

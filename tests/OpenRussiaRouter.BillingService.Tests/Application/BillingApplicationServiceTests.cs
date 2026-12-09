@@ -1,7 +1,9 @@
+using System.Globalization;
 using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using OpenRussiaRouter.BillingService.Application.Services;
+using OpenRussiaRouter.BillingService.Application.Subscriptions;
 using OpenRussiaRouter.BillingService.Infrastructure.Repository;
 using OpenRussiaRouter.BillingService.Domain.Entities;
 using OpenRussiaRouter.BillingService.Domain.Enums;
@@ -627,6 +629,166 @@ public sealed class BillingApplicationServiceTests
         public void NotifyFirstApiRequest(string userId, string modelId) => Calls.Add((userId, modelId));
     }
 
+    [Fact]
+    public async Task IngestSubscriptionUsageAsync_DeduplicatesRepeatedRows()
+    {
+        var repository = new InMemoryBillingRepository();
+        var service = CreateService(repository);
+
+        var row = new SubscriptionUsageInput(
+            UsageHistoryId: 1, ConnectionId: "conn-1", Provider: "minimax", Model: "MiniMax-M4",
+            AccountLabel: "acc", ApiKeyId: "k", ApiKeyName: "n",
+            TokensInput: 100, TokensOutput: 200, TokensCacheRead: 300,
+            TokensCacheCreation: 0, TokensReasoning: 0,
+            Success: true, Status: "200", UsageProvenance: "reported",
+            TimestampUtc: DateTimeOffset.UtcNow);
+
+        var first = await service.IngestSubscriptionUsageAsync("node-1", [row], CancellationToken.None);
+        var second = await service.IngestSubscriptionUsageAsync("node-1", [row], CancellationToken.None);
+
+        first.Inserted.Should().Be(1);
+        second.Inserted.Should().Be(0);
+        second.Duplicates.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Watermark_RoundTripsAndNeverMovesBackward()
+    {
+        var repository = new InMemoryBillingRepository();
+        var service = CreateService(repository);
+        var start = DateTimeOffset.Parse("2026-12-08T10:00:00Z", CultureInfo.InvariantCulture);
+
+        (await service.GetUsageWatermarkAsync("node-1", CancellationToken.None)).Should().BeNull();
+
+        await service.SaveUsageWatermarkAsync("node-1", start, CancellationToken.None);
+        await service.SaveUsageWatermarkAsync("node-1", start.AddHours(-5), CancellationToken.None);
+
+        // Опоздавший воркер не должен уменьшать watermark.
+        (await service.GetUsageWatermarkAsync("node-1", CancellationToken.None)).Should().Be(start);
+    }
+
+    [Fact]
+    public async Task ListSubscriptionsAsync_SplitsConsumedFromBilled()
+    {
+        var repository = new InMemoryBillingRepository();
+        var service = CreateService(repository);
+
+        await service.UpsertSubscriptionAsync(new UpsertSubscriptionInput(
+            "sub-minimax", "MiniMax", "Coding Plan", 0m, "rate_limit_window", "window", null, null,
+            null, null, "active", ["conn-1"]), CancellationToken.None);
+
+        await service.IngestSubscriptionUsageAsync("node-1",
+        [
+            new SubscriptionUsageInput(1, "conn-1", "minimax", "M", "a", "k", "n",
+                100, 200, 300, 0, 0, Success: true, "200", "reported", DateTimeOffset.UtcNow),
+            new SubscriptionUsageInput(2, "conn-1", "minimax", "M", "a", "k", "n",
+                348521, 7922, 0, 0, 0, Success: false, "499", "reported", DateTimeOffset.UtcNow)
+        ], CancellationToken.None);
+
+        var sub = (await service.ListSubscriptionsAsync(CancellationToken.None)).Single();
+
+        sub.ConsumedInput.Should().Be(100 + 348521);
+        sub.ConsumedRequests.Should().Be(2);
+        sub.BilledInput.Should().Be(100);
+        sub.BilledRequests.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task ListSubscriptionsAsync_UsesMiniMaxAdapterForMiniMaxProvider()
+    {
+        var repository = new InMemoryBillingRepository();
+        var service = CreateService(repository, new SubscriptionQuotaAdapterRegistry(
+            [new MiniMaxQuotaAdapter(), new UnknownQuotaAdapter()]));
+        var start = DateTimeOffset.Parse("2026-12-08T10:21:22Z", CultureInfo.InvariantCulture);
+
+        await service.UpsertSubscriptionAsync(new UpsertSubscriptionInput(
+            "sub-minimax", "MiniMax", "Coding Plan", 0m, "rate_limit_window", "window", null, null,
+            null, null, "active", ["conn-1"]), CancellationToken.None);
+
+        await service.RecordQuotaSnapshotsAsync("node-1",
+        [
+            new QuotaSnapshotInput("conn-1", "weekly (7d)", 99m, start.AddDays(7), start),
+            new QuotaSnapshotInput("conn-1", "weekly (7d)", 78m, start.AddDays(7), start.AddHours(12))
+        ], CancellationToken.None);
+
+        await service.IngestSubscriptionUsageAsync("node-1",
+        [
+            new SubscriptionUsageInput(1, "conn-1", "minimax", "M", "a", "k", "n",
+                1_000_000, 1_000_000, 1_000_000, 0, 0, true, "200", "reported", start.AddHours(1))
+        ], CancellationToken.None);
+
+        var sub = (await service.ListSubscriptionsAsync(CancellationToken.None)).Single();
+
+        sub.WindowKey.Should().Be("weekly (7d)");
+        sub.RemainingPercent.Should().Be(78m);
+        sub.CapacityIsReliable.Should().BeTrue();
+        sub.EstimatedCapacityTokens.Should().NotBeNull();
+        // 3 млн токенов за 21% окна.
+        sub.EstimatedCapacityTokens.Should().BeApproximately(3_000_000m / 0.21m, 1m);
+    }
+
+    [Fact]
+    public async Task ListSubscriptionsAsync_IgnoresConsumptionOutsideSnapshotInterval()
+    {
+        var repository = new InMemoryBillingRepository();
+        var service = CreateService(repository, new SubscriptionQuotaAdapterRegistry(
+            [new MiniMaxQuotaAdapter(), new UnknownQuotaAdapter()]));
+        var start = DateTimeOffset.Parse("2026-12-08T10:00:00Z", CultureInfo.InvariantCulture);
+
+        await service.UpsertSubscriptionAsync(new UpsertSubscriptionInput(
+            "sub-minimax", "MiniMax", "Coding Plan", 0m, "rate_limit_window", "window", null, null,
+            null, null, "active", ["conn-1"]), CancellationToken.None);
+
+        await service.RecordQuotaSnapshotsAsync("node-1",
+        [
+            new QuotaSnapshotInput("conn-1", "weekly (7d)", 99m, start.AddDays(7), start),
+            new QuotaSnapshotInput("conn-1", "weekly (7d)", 78m, start.AddDays(7), start.AddDays(1))
+        ], CancellationToken.None);
+
+        // Расход за 30 дней до первого снапшота — вне интервала замеров квоты.
+        await service.IngestSubscriptionUsageAsync("node-1",
+        [
+            new SubscriptionUsageInput(1, "conn-1", "minimax", "M", "a", "k", "n",
+                30_000_000, 2_441_235, 0, 0, 0, true, "200", "reported", start.AddDays(-20))
+        ], CancellationToken.None);
+
+        var sub = (await service.ListSubscriptionsAsync(CancellationToken.None)).Single();
+
+        // Числитель берётся за интервал снапшотов; там расхода нет → оценка не публикуется.
+        sub.ConsumedInput.Should().Be(30_000_000);
+        sub.CapacityIsReliable.Should().BeFalse();
+        sub.EstimatedCapacityTokens.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task ListSubscriptionsAsync_ReportsUnavailableForUnsupportedProvider()
+    {
+        var repository = new InMemoryBillingRepository();
+        var service = CreateService(repository);
+
+        await service.UpsertSubscriptionAsync(new UpsertSubscriptionInput(
+            "sub-ag", "Google", "Antigravity Pro", 0m, "rate_limit_window", "window", null, null,
+            null, null, "active", ["conn-ag"]), CancellationToken.None);
+
+        await service.RecordQuotaSnapshotsAsync("node-1",
+            [new QuotaSnapshotInput("conn-ag", "gemini_weekly", 50m, null, DateTimeOffset.UtcNow)],
+            CancellationToken.None);
+
+        await service.IngestSubscriptionUsageAsync("node-1",
+        [
+            new SubscriptionUsageInput(1, "conn-ag", "antigravity", "M", "a", "k", "n",
+                10, 20, 30, 0, 0, true, "200", "reported", DateTimeOffset.UtcNow)
+        ], CancellationToken.None);
+
+        var sub = (await service.ListSubscriptionsAsync(CancellationToken.None)).Single();
+
+        // Расход виден всегда; проценты и ёмкость — только когда есть адаптер.
+        sub.ConsumedInput.Should().Be(10);
+        sub.CapacityIsReliable.Should().BeFalse();
+        sub.EstimatedCapacityTokens.Should().BeNull();
+        sub.CapacityNote.Should().Contain("не реализован");
+    }
+
     private static BillingApplicationService CreateService()
     {
         return new BillingApplicationService(
@@ -634,6 +796,18 @@ public sealed class BillingApplicationServiceTests
             new UsageCostCalculator(),
             Options.Create(new BillingPaginationOptions { DefaultPageSize = 1000, MaxPageSize = 5000 }),
             NullLogger<BillingApplicationService>.Instance);
+    }
+
+    private static BillingApplicationService CreateService(
+        IBillingRepository repository,
+        SubscriptionQuotaAdapterRegistry? quotaAdapters = null)
+    {
+        return new BillingApplicationService(
+            repository,
+            new UsageCostCalculator(),
+            Options.Create(new BillingPaginationOptions { DefaultPageSize = 1000, MaxPageSize = 5000 }),
+            NullLogger<BillingApplicationService>.Instance,
+            quotaAdapters: quotaAdapters);
     }
 
     private static async Task<BillingApplicationService> CreateServiceWithModelAsync()

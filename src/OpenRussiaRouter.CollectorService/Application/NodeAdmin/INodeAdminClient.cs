@@ -17,4 +17,12 @@ public interface INodeAdminClient
 
     Task<NodeProviderQuotaResponse> GetProviderQuotaAsync(
         Uri endpoint, string controlToken, bool includeInactive, CancellationToken cancellationToken);
+
+    Task<NodeSubscriptionUsageResponse> GetSubscriptionUsageAsync(
+        Uri endpoint,
+        string controlToken,
+        DateTimeOffset since,
+        DateTimeOffset until,
+        int limit,
+        CancellationToken cancellationToken);
 }

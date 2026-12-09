@@ -67,7 +67,10 @@ public sealed class GrpcBillingUsageSink(
             TokensReasoning = row.TokensReasoning,
             Success = row.Success,
             Status = row.Status ?? string.Empty,
-            UsageProvenance = row.UsageProvenance,
+            // proto3 `string` rejects null in its setter: every optional text field must be
+            // coalesced. `usage_provenance` is genuinely null whenever the node's SQLite has no
+            // such column (the endpoint selects `NULL AS usage_provenance` on purpose).
+            UsageProvenance = row.UsageProvenance ?? string.Empty,
             TimestampUtc = row.TimestampUtc.ToString("O", CultureInfo.InvariantCulture)
         }));
 

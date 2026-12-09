@@ -108,7 +108,9 @@ public sealed record NodeSubscriptionUsageRow(
     long TokensReasoning,
     bool Success,
     string? Status,
-    string UsageProvenance,
+    // Нода отдаёт null, когда колонки usage_provenance нет в её SQLite (старая база) —
+    // эндпоинт подставляет NULL AS usage_provenance именно для этого случая.
+    string? UsageProvenance,
     [property: JsonPropertyName("timestamp")] DateTimeOffset TimestampUtc);
 
 public sealed class NodeAdminException : Exception

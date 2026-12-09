@@ -1436,9 +1436,31 @@ public sealed class GrpcBillingService(
                 CapacityIsReliable = sub.CapacityIsReliable,
                 CapacityNote = sub.CapacityNote ?? string.Empty,
                 DataWatermarkUtc = sub.DataWatermarkUtc?.ToString("O", CultureInfo.InvariantCulture) ?? string.Empty,
-                LastUsedAtUtc = sub.LastUsedAtUtc?.ToString("O", CultureInfo.InvariantCulture) ?? string.Empty
+                LastUsedAtUtc = sub.LastUsedAtUtc?.ToString("O", CultureInfo.InvariantCulture) ?? string.Empty,
+                ConsumedCostUsd = sub.ConsumedCostUsd?.ToString(CultureInfo.InvariantCulture) ?? string.Empty,
+                OpenrouterCostUsd = sub.OpenRouterCostUsd?.ToString(CultureInfo.InvariantCulture) ?? string.Empty
             };
             item.ConnectionIds.AddRange(sub.ConnectionIds);
+            item.Models.AddRange(sub.Models.Select(m => new SubscriptionModelUsage
+            {
+                Provider = m.Provider,
+                Model = m.Model,
+                ConsumedInput = m.ConsumedInput,
+                ConsumedOutput = m.ConsumedOutput,
+                ConsumedCacheRead = m.ConsumedCacheRead,
+                ConsumedCacheCreation = m.ConsumedCacheCreation,
+                ConsumedReasoning = m.ConsumedReasoning,
+                ConsumedRequests = m.ConsumedRequests,
+                BilledRequests = m.BilledRequests,
+                InputPricePerMillionUsd = m.Cost.InputPricePerMillionUsd?.ToString(CultureInfo.InvariantCulture) ?? string.Empty,
+                OutputPricePerMillionUsd = m.Cost.OutputPricePerMillionUsd?.ToString(CultureInfo.InvariantCulture) ?? string.Empty,
+                CachePricePerMillionUsd = m.Cost.CachePricePerMillionUsd?.ToString(CultureInfo.InvariantCulture) ?? string.Empty,
+                OpenrouterInputPricePerMillionUsd = m.Cost.OpenRouterInputPricePerMillionUsd?.ToString(CultureInfo.InvariantCulture) ?? string.Empty,
+                OpenrouterOutputPricePerMillionUsd = m.Cost.OpenRouterOutputPricePerMillionUsd?.ToString(CultureInfo.InvariantCulture) ?? string.Empty,
+                OpenrouterCachePricePerMillionUsd = m.Cost.OpenRouterCachePricePerMillionUsd?.ToString(CultureInfo.InvariantCulture) ?? string.Empty,
+                CostUsd = m.Cost.CostUsd?.ToString(CultureInfo.InvariantCulture) ?? string.Empty,
+                OpenrouterCostUsd = m.Cost.OpenRouterCostUsd?.ToString(CultureInfo.InvariantCulture) ?? string.Empty
+            }));
             response.Subscriptions.Add(item);
         }
 

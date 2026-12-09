@@ -37,7 +37,10 @@ public sealed record SubscriptionInfo(
     bool CapacityIsReliable,
     string? CapacityNote,
     DateTimeOffset? DataWatermarkUtc,
-    DateTimeOffset? LastUsedAtUtc)
+    DateTimeOffset? LastUsedAtUtc,
+    IReadOnlyList<SubscriptionModelLine> Models,
+    decimal? ConsumedCostUsd,
+    decimal? OpenRouterCostUsd)
 {
     /// <summary>Все токены, израсходованные из подписки нашими ключами (включая неуспешные запросы).</summary>
     public long ConsumedTotalTokens =>
@@ -49,4 +52,38 @@ public sealed record SubscriptionInfo(
 
     /// <summary>Процент израсходованного окна; null — адаптер квоты не отдал остаток.</summary>
     public decimal? UsedPercent => RemainingPercent is { } remaining ? 100m - remaining : null;
+
+    /// <summary>
+    /// Насколько справочная цена OpenRouter дороже нашей при том же расходе.
+    /// null — нет одной из сумм. Отрицательное значение означает, что наши цены выше.
+    /// </summary>
+    public decimal? OpenRouterPremiumUsd =>
+        ConsumedCostUsd is { } ours && OpenRouterCostUsd is { } theirs ? theirs - ours : null;
+}
+
+/// <summary>
+/// Расход и стоимость одной модели внутри подписки.
+/// Reasoning входит в output (подмножество), поэтому отдельной ставки у него нет.
+/// </summary>
+public sealed record SubscriptionModelLine(
+    string Provider,
+    string Model,
+    long ConsumedInput,
+    long ConsumedOutput,
+    long ConsumedCacheRead,
+    long ConsumedCacheCreation,
+    long ConsumedReasoning,
+    long ConsumedRequests,
+    long BilledRequests,
+    decimal? InputPricePerMillionUsd,
+    decimal? OutputPricePerMillionUsd,
+    decimal? CachePricePerMillionUsd,
+    decimal? CostUsd,
+    decimal? OpenRouterCostUsd,
+    decimal? OpenRouterInputPricePerMillionUsd = null,
+    decimal? OpenRouterOutputPricePerMillionUsd = null,
+    decimal? OpenRouterCachePricePerMillionUsd = null)
+{
+    public long ConsumedTotalTokens =>
+        ConsumedInput + ConsumedOutput + ConsumedCacheRead + ConsumedCacheCreation + ConsumedReasoning;
 }

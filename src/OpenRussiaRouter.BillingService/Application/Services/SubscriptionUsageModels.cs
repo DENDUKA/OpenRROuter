@@ -41,6 +41,30 @@ public sealed record UpsertSubscriptionInput(
     string Status,
     IReadOnlyList<string> ConnectionIds);
 
+/// <summary>Стоимость одной модели в двух системах цен: нашей и справочной OpenRouter.</summary>
+public sealed record SubscriptionCost(
+    decimal? CostUsd,
+    decimal? OpenRouterCostUsd,
+    decimal? InputPricePerMillionUsd,
+    decimal? OutputPricePerMillionUsd,
+    decimal? CachePricePerMillionUsd,
+    decimal? OpenRouterInputPricePerMillionUsd = null,
+    decimal? OpenRouterOutputPricePerMillionUsd = null,
+    decimal? OpenRouterCachePricePerMillionUsd = null);
+
+/// <summary>Расход и стоимость одной модели внутри подписки.</summary>
+public sealed record SubscriptionModelLine(
+    string Provider,
+    string Model,
+    long ConsumedInput,
+    long ConsumedOutput,
+    long ConsumedCacheRead,
+    long ConsumedCacheCreation,
+    long ConsumedReasoning,
+    long ConsumedRequests,
+    long BilledRequests,
+    SubscriptionCost Cost);
+
 /// <summary>Сырые данные подписки; интерпретацию квоты делает фасад через адаптер.</summary>
 public sealed record SubscriptionRawData(
     string Id,
@@ -70,7 +94,8 @@ public sealed record SubscriptionRawData(
     long BilledRequests,
     IReadOnlyList<QuotaSnapshotInput> Snapshots,
     DateTimeOffset? DataWatermarkUtc,
-    DateTimeOffset? LastUsedAtUtc);
+    DateTimeOffset? LastUsedAtUtc,
+    IReadOnlyList<SubscriptionModelLine> Models);
 
 public sealed record SubscriptionSummary(
     string Id,
@@ -106,7 +131,29 @@ public sealed record SubscriptionSummary(
     bool CapacityIsReliable,
     string? CapacityNote,
     DateTimeOffset? DataWatermarkUtc,
-    DateTimeOffset? LastUsedAtUtc);
+    DateTimeOffset? LastUsedAtUtc,
+    IReadOnlyList<SubscriptionModelLine> Models)
+{
+    /// <summary>Сумма наших цен по моделям; null, если ни у одной модели цены нет.</summary>
+    public decimal? ConsumedCostUsd => SumOrNull(m => m.Cost.CostUsd);
+
+    /// <summary>Сумма справочных цен OpenRouter; null, если цен OpenRouter нет ни у одной модели.</summary>
+    public decimal? OpenRouterCostUsd => SumOrNull(m => m.Cost.OpenRouterCostUsd);
+
+    private decimal? SumOrNull(Func<SubscriptionModelLine, decimal?> selector)
+    {
+        decimal total = 0;
+        var any = false;
+        foreach (var model in Models)
+        {
+            if (selector(model) is not { } value) continue;
+            total += value;
+            any = true;
+        }
+
+        return any ? OpenRussiaRouter.BuildingBlocks.Money.MoneyRounding.Round(total) : null;
+    }
+}
 
 public static class SubscriptionLimitKinds
 {

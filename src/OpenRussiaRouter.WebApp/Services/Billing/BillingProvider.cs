@@ -207,7 +207,60 @@ public class BillingProvider(BillingGrpc.BillingServiceClient client)
             ParseDecimal(s.RemainingPercent), ParseUtc(s.WindowResetAtUtc), ParseUtc(s.QuotaCollectedAtUtc),
             ParseDecimal(s.EstimatedCapacityTokens), s.CapacityIsReliable,
             ParseText(s.CapacityNote),
-            ParseUtc(s.DataWatermarkUtc), ParseUtc(s.LastUsedAtUtc))).ToList();
+            ParseUtc(s.DataWatermarkUtc), ParseUtc(s.LastUsedAtUtc),
+            s.Models.Select(m => new SubscriptionModelLine(
+                m.Provider, m.Model,
+                m.ConsumedInput, m.ConsumedOutput, m.ConsumedCacheRead,
+                m.ConsumedCacheCreation, m.ConsumedReasoning,
+                m.ConsumedRequests, m.BilledRequests,
+                ParseDecimal(m.InputPricePerMillionUsd), ParseDecimal(m.OutputPricePerMillionUsd),
+                ParseDecimal(m.CachePricePerMillionUsd),
+                ParseDecimal(m.CostUsd), ParseDecimal(m.OpenrouterCostUsd),
+                ParseDecimal(m.OpenrouterInputPricePerMillionUsd),
+                ParseDecimal(m.OpenrouterOutputPricePerMillionUsd),
+                ParseDecimal(m.OpenrouterCachePricePerMillionUsd))).ToList(),
+            ParseDecimal(s.ConsumedCostUsd),
+            ParseDecimal(s.OpenrouterCostUsd))).ToList();
+    }
+
+    /// <summary>
+    /// Меняет только месячную цену подписки, сохраняя все остальные её поля как есть.
+    /// UpsertSubscription — полная замена строки, поэтому «изменить одно поле» здесь значит
+    /// прочитать текущее состояние и отправить его же с новой ценой: иначе слетели бы
+    /// привязки connection_id, окно сброса и статус.
+    /// </summary>
+    public virtual async Task UpdateSubscriptionPriceAsync(
+        string subscriptionId, decimal monthlyPriceUsd, CancellationToken cancellationToken = default)
+    {
+        if (monthlyPriceUsd < 0)
+            throw new BillingException("subscription_price_negative");
+
+        var current = (await ListSubscriptionsAsync(cancellationToken).ConfigureAwait(false))
+            .FirstOrDefault(s => string.Equals(s.Id, subscriptionId, StringComparison.Ordinal))
+            ?? throw new BillingException("subscription_not_found");
+
+        var request = new UpsertSubscriptionRequest
+        {
+            Id = current.Id,
+            Vendor = current.Vendor,
+            Plan = current.Plan,
+            MonthlyPriceUsd = monthlyPriceUsd.ToString(CultureInfo.InvariantCulture),
+            LimitKind = current.LimitKind,
+            LimitUnit = current.LimitUnit,
+            LimitValue = current.LimitValue?.ToString(CultureInfo.InvariantCulture) ?? string.Empty,
+            ResetWindow = current.ResetWindow ?? string.Empty,
+            StartsAtUtc = current.StartsAtUtc?.ToString("O", CultureInfo.InvariantCulture) ?? string.Empty,
+            EndsAtUtc = current.EndsAtUtc?.ToString("O", CultureInfo.InvariantCulture) ?? string.Empty,
+            Status = current.Status
+        };
+        request.ConnectionIds.AddRange(current.ConnectionIds);
+
+        var response = await _client.UpsertSubscriptionAsync(request, cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
+        if (!response.Succeeded)
+            throw new BillingException(string.IsNullOrWhiteSpace(response.ErrorCode)
+                ? "subscription_price_update_failed"
+                : response.ErrorCode);
     }
 
     // ── Anomalies / Admin Requests ───────────────────────────────────────────

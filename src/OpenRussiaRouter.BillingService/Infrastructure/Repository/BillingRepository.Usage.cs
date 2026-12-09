@@ -1,5 +1,6 @@
 using Dapper;
 using OpenRussiaRouter.BillingService.Application.Services;
+using OpenRussiaRouter.BillingService.Application.Subscriptions;
 using OpenRussiaRouter.BillingService.Domain.Entities;
 using OpenRussiaRouter.BillingService.Infrastructure.Persistence;
 using OpenRussiaRouter.BillingService.Domain;
@@ -860,7 +861,7 @@ public sealed partial class BillingRepository
                     sub.StartsAtUtc is null ? null : ToUtcOffset(sub.StartsAtUtc.Value),
                     sub.EndsAtUtc is null ? null : ToUtcOffset(sub.EndsAtUtc.Value),
                     sub.Status, ids, "unknown",
-                    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, [], watermark, null));
+                    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, [], watermark, null, []));
                 continue;
             }
 
@@ -901,6 +902,45 @@ public sealed partial class BillingRepository
                     ToUtcOffset(s.CollectedAtUtc)))
                 .ToList();
 
+            var perModel = (await connection.QueryAsync<SubscriptionModelUsageRow>(new CommandDefinition(
+                """
+                select u.provider                                              as Provider,
+                       u.model                                                 as Model,
+                       coalesce(sum(u.tokens_input), 0)                          as ConsumedInput,
+                       coalesce(sum(u.tokens_output), 0)                         as ConsumedOutput,
+                       coalesce(sum(u.tokens_cache_read), 0)                     as ConsumedCacheRead,
+                       coalesce(sum(u.tokens_cache_creation), 0)                 as ConsumedCacheCreation,
+                       coalesce(sum(u.tokens_reasoning), 0)                      as ConsumedReasoning,
+                       count(*)                                                   as ConsumedRequests,
+                       count(*) filter (where u.success)                          as BilledRequests,
+                       p.input_per_million_amount                               as InputPrice,
+                       p.output_per_million_amount                              as OutputPrice,
+                       p.cache_per_million_amount                               as CachePrice,
+                       p.openrouter_input_per_million_amount                    as OrInputPrice,
+                       p.openrouter_output_per_million_amount                   as OrOutputPrice,
+                       p.openrouter_cache_per_million_amount                    as OrCachePrice
+                from billing.subscription_usage u
+                left join billing.model_prices p
+                       on p.router_model_id = u.provider || '/' || u.model
+                where u.connection_id = any(@ids)
+                group by u.provider, u.model,
+                         p.input_per_million_amount, p.output_per_million_amount,
+                         p.cache_per_million_amount,
+                         p.openrouter_input_per_million_amount, p.openrouter_output_per_million_amount,
+                         p.openrouter_cache_per_million_amount
+                order by coalesce(sum(u.tokens_input + u.tokens_output + u.tokens_cache_read
+                                     + u.tokens_cache_creation + u.tokens_reasoning), 0) desc;
+                """, new { ids = ids.ToArray() }, cancellationToken: ct)).ConfigureAwait(false))
+                .Select(m => new SubscriptionModelLine(
+                    m.Provider, m.Model,
+                    m.ConsumedInput, m.ConsumedOutput, m.ConsumedCacheRead,
+                    m.ConsumedCacheCreation, m.ConsumedReasoning,
+                    m.ConsumedRequests, m.BilledRequests,
+                    SubscriptionCostCalculator.Calculate(                        m.ConsumedInput, m.ConsumedOutput, m.ConsumedCacheRead, m.ConsumedCacheCreation,
+                        m.InputPrice, m.OutputPrice, m.CachePrice,
+                        m.OrInputPrice, m.OrOutputPrice, m.OrCachePrice)))
+                .ToList();
+
             result.Add(new SubscriptionRawData(
                 sub.Id, sub.Vendor, sub.Plan, sub.MonthlyPriceUsd, sub.LimitKind, sub.LimitUnit,
                 sub.LimitValue, sub.ResetWindow,
@@ -912,7 +952,8 @@ public sealed partial class BillingRepository
                 usage.BilledInput, usage.BilledOutput, usage.BilledCacheRead,
                 usage.BilledCacheCreation, usage.BilledReasoning, usage.BilledRequests,
                 snapshots, watermark,
-                usage.LastUsedAtUtc is null ? null : ToUtcOffset(usage.LastUsedAtUtc.Value)));
+                usage.LastUsedAtUtc is null ? null : ToUtcOffset(usage.LastUsedAtUtc.Value),
+                perModel));
         }
 
         return result;

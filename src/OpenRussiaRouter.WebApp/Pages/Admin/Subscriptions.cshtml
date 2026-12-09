@@ -1,6 +1,14 @@
 @page "/admin/subscriptions"
 @model Admin.SubscriptionsModel
-@{ Layout = "~/Pages/Shared/_AdminLayout.cshtml"; ViewData["Title"] = "Subscriptions - Admin"; }
+@using System.Globalization
+@{
+    Layout = "~/Pages/Shared/_AdminLayout.cshtml";
+    ViewData["Title"] = "Subscriptions - Admin";
+
+    static string Tok(long value) => value.ToString("N0", CultureInfo.InvariantCulture);
+    static string Usd(decimal? value) => value is { } v ? "$" + v.ToString("0.00##", CultureInfo.InvariantCulture) : "—";
+    static string PerM(decimal? value) => value is { } v ? "$" + v.ToString("0.######", CultureInfo.InvariantCulture) : "—";
+}
 
 <div class="adm-section-head">
     <h2>Subscriptions</h2>
@@ -10,6 +18,10 @@
 @if (Model.ErrorMessage != null)
 {
     <div class="alert alert-danger" role="alert">@Model.ErrorMessage</div>
+}
+@if (Model.StatusMessage != null)
+{
+    <div class="alert alert-success" role="status">@Model.StatusMessage</div>
 }
 
 <div class="adm-card">
@@ -26,6 +38,10 @@
                     <th>Vendor</th><th>Plan</th><th>Status</th>
                     <th title="All tokens loaded onto the subscription by ORR keys, including failed requests">Consumed from subscription</th>
                     <th title="Tokens clients were actually billed for">Billed to clients</th>
+                    <th title="Cost of the consumed tokens at our own catalog prices (billing.model_prices)">Our cost</th>
+                    <th title="What the same traffic would cost at OpenRouter reference prices">At OpenRouter</th>
+                    <th title="How much more expensive OpenRouter would have been">Δ</th>
+                    <th title="What you actually pay for this subscription per month — editable">Monthly price</th>
                     <th title="Remaining quota reported by the provider for the tightest window">Window used</th>
                     <th title="Extrapolated total tokens available at 100% window usage">Capacity at 100%</th>
                     <th>Window</th><th>Resets</th><th>Last used</th><th>Data complete to</th>
@@ -33,24 +49,55 @@
                 <tbody>
                     @foreach (var sub in Model.Subscriptions)
                     {
+                        var rowspan = Math.Max(1, sub.Models.Count) + 1;
                         <tr>
                             <td>@sub.Vendor</td>
                             <td>@sub.Plan</td>
                             <td><span class="badge @(sub.Status == "active" ? "badge-success" : "badge-secondary")">@sub.Status</span></td>
 
                             <td>
-                                <strong>@sub.ConsumedTotalTokens.ToString("N0")</strong>
+                                <strong>@Tok(sub.ConsumedTotalTokens)</strong>
                                 <small class="text-muted d-block">
-                                    in @sub.ConsumedInput.ToString("N0") · out @sub.ConsumedOutput.ToString("N0") ·
-                                    cache r @sub.ConsumedCacheRead.ToString("N0") · w @sub.ConsumedCacheCreation.ToString("N0") ·
-                                    reason @sub.ConsumedReasoning.ToString("N0")
+                                    in @Tok(sub.ConsumedInput) · out @Tok(sub.ConsumedOutput) ·
+                                    cache r @Tok(sub.ConsumedCacheRead) · w @Tok(sub.ConsumedCacheCreation) ·
+                                    reason @Tok(sub.ConsumedReasoning)
                                 </small>
-                                <small class="text-muted">@sub.ConsumedRequests.ToString("N0") requests</small>
+                                <small class="text-muted">@Tok(sub.ConsumedRequests) requests</small>
                             </td>
 
                             <td>
-                                <strong>@sub.BilledTotalTokens.ToString("N0")</strong>
-                                <small class="text-muted d-block">@sub.BilledRequests.ToString("N0") requests</small>
+                                <strong>@Tok(sub.BilledTotalTokens)</strong>
+                                <small class="text-muted d-block">@Tok(sub.BilledRequests) requests</small>
+                            </td>
+
+                            <td><strong>@Usd(sub.ConsumedCostUsd)</strong></td>
+                            <td>@Usd(sub.OpenRouterCostUsd)</td>
+                            <td>
+                                @if (sub.OpenRouterPremiumUsd is { } premium)
+                                {
+                                    <span class="badge @(premium > 0 ? "badge-warning" : "badge-secondary")">
+                                        @(premium > 0 ? "+" : "")@premium.ToString("0.00##", CultureInfo.InvariantCulture)
+                                    </span>
+                                }
+                                else
+                                {
+                                    <span class="text-muted">—</span>
+                                }
+                            </td>
+
+                            <td>
+                                <form method="post" asp-page-handler="UpdatePrice" class="d-flex gap-1 align-items-center">
+                                    <input type="hidden" name="EditSubscriptionId" value="@sub.Id" />
+                                    <span class="text-muted">$</span>
+                                    <input type="number" name="EditMonthlyPriceUsd" value="@sub.MonthlyPriceUsd.ToString("0.##", CultureInfo.InvariantCulture)"
+                                           step="0.01" min="0" class="form-control form-control-sm" style="width: 6.5rem"
+                                           aria-label="Monthly price in USD for @sub.Vendor @sub.Plan" />
+                                    <button type="submit" class="btn btn-sm btn-primary">Save</button>
+                                </form>
+                                @if (Model.FailedSubscriptionId == sub.Id)
+                                {
+                                    <small class="text-danger d-block">not saved</small>
+                                }
                             </td>
 
                             <td>
@@ -72,7 +119,7 @@
                             <td>
                                 @if (sub.CapacityIsReliable && sub.EstimatedCapacityTokens is { } capacity)
                                 {
-                                    <strong>~@capacity.ToString("N0")</strong>
+                                    <strong>~@Tok((long)capacity)</strong>
                                     <small class="text-muted d-block">estimate@(string.IsNullOrWhiteSpace(sub.CapacityNote) ? "" : $": {sub.CapacityNote}")</small>
                                 }
                                 else
@@ -87,9 +134,76 @@
                             <td>@(sub.LastUsedAtUtc?.ToLocalTime().ToString("g") ?? "—")</td>
                             <td>@(sub.DataWatermarkUtc?.ToLocalTime().ToString("g") ?? "—")</td>
                         </tr>
+
+                        <tr class="adm-subtable-head">
+                            <th colspan="15" class="pt-3">
+                                Usage by model — @sub.Models.Count model@(sub.Models.Count == 1 ? "" : "s")
+                            </th>
+                        </tr>
+                        <tr class="adm-subtable-head">
+                            <th>Provider</th><th>Model</th>
+                            <th>Requests</th>
+                            <th>Consumed tokens</th>
+                            <th>in / out / cache / reason</th>
+                            <th>Our price $/1M (in · out · cache)</th>
+                            <th>Our cost</th>
+                            <th title="What the same traffic would cost at OpenRouter reference prices">OpenRouter $/1M (in · out · cache)</th>
+                            <th>At OpenRouter</th>
+                            <th>Δ</th>
+                            <th colspan="5"></th>
+                        </tr>
+                        @if (sub.Models.Count == 0)
+                        {
+                            <tr>
+                                <td colspan="15" class="text-muted">No usage collected for this subscription yet.</td>
+                            </tr>
+                        }
+                        else
+                        {
+                            @foreach (var line in sub.Models)
+                            {
+                                var delta = line.CostUsd is { } ours && line.OpenRouterCostUsd is { } theirs
+                                    ? theirs - ours
+                                    : (decimal?)null;
+                                <tr>
+                                    <td>@line.Provider</td>
+                                    <td><code>@line.Model</code></td>
+                                    <td>@Tok(line.ConsumedRequests)</td>
+                                    <td><strong>@Tok(line.ConsumedTotalTokens)</strong></td>
+                                    <td>
+                                        <small class="text-muted">
+                                            @Tok(line.ConsumedInput) / @Tok(line.ConsumedOutput) /
+                                            @Tok(line.ConsumedCacheRead) / @Tok(line.ConsumedReasoning)
+                                        </small>
+                                    </td>
+                                    <td><small class="text-muted">@PerM(line.InputPricePerMillionUsd) · @PerM(line.OutputPricePerMillionUsd) · @PerM(line.CachePricePerMillionUsd)</small></td>
+                                    <td>@Usd(line.CostUsd)</td>
+                                    <td>
+                                        <small class="text-muted">@PerM(line.OpenRouterInputPricePerMillionUsd) · @PerM(line.OpenRouterOutputPricePerMillionUsd) · @PerM(line.OpenRouterCachePricePerMillionUsd)</small>
+                                    </td>
+                                    <td>@Usd(line.OpenRouterCostUsd)</td>
+                                    <td>
+                                        @if (delta is { } d)
+                                        {
+                                            <span class="badge @(d > 0 ? "badge-warning" : "badge-secondary")">@(d > 0 ? "+" : "")@d.ToString("0.00##", CultureInfo.InvariantCulture)</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="text-muted">—</span>
+                                        }
+                                    </td>
+                                    <td colspan="5"></td>
+                                </tr>
+                            }
+                        }
                     }
                 </tbody>
             </table>
+            <p class="text-muted small mb-0">
+                Prices are USD per 1M tokens from <code>billing.model_prices</code>. Reasoning tokens are part of
+                output, so they are not charged twice. “—” means the catalog has no price for that model, which is
+                not the same as a zero price.
+            </p>
         }
     </div>
 </div>

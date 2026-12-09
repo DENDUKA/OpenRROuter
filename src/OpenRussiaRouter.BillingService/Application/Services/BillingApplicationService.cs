@@ -978,7 +978,7 @@ public sealed partial class BillingApplicationService(
                 estimate.WindowKey, estimate.RemainingPercent, estimate.WindowResetAtUtc,
                 estimate.QuotaCollectedAtUtc, estimate.EstimatedCapacityTokens,
                 estimate.CapacityIsReliable, estimate.Note,
-                r.DataWatermarkUtc, r.LastUsedAtUtc));
+                r.DataWatermarkUtc, r.LastUsedAtUtc, r.Models));
         }
 
         return result;

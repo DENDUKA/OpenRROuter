@@ -930,6 +930,41 @@ message Subscription {
   string capacity_note = 31;
   string data_watermark_utc = 32;
   string last_used_at_utc = 33;
+  // Разбивка расхода по моделям внутри подписки. Отсортировано по токенам desc.
+  // Пусто, если по подписке ещё нет ни одной строки usage.
+  repeated SubscriptionModelUsage models = 34;
+  // Стоимость расхода подписки, посчитанная по billing.model_prices (наши цены).
+  // Пустая строка = ни для одной модели нет цены в каталоге. Складывается из models[].cost_usd.
+  string consumed_cost_usd = 35;
+  // Та же величина по справочным ценам OpenRouter. Пустая строка = цен OpenRouter нет.
+  string openrouter_cost_usd = 36;
+}
+
+// Расход одной модели внутри подписки и его стоимость по двум наборам цен.
+// Reasoning-токены входят в output (проверено на данных ноды), поэтому отдельной
+// ставки у них нет и в сумму они второй раз не попадают.
+message SubscriptionModelUsage {
+  string provider = 1;
+  string model = 2;
+  int64 consumed_input = 3;
+  int64 consumed_output = 4;
+  int64 consumed_cache_read = 5;
+  int64 consumed_cache_creation = 6;
+  int64 consumed_reasoning = 7;
+  int64 consumed_requests = 8;
+  int64 billed_requests = 9;
+  // Цены каталога на момент запроса, $ за 1M токенов (для справки в UI).
+  string input_price_per_million_usd = 10;
+  string output_price_per_million_usd = 11;
+  string cache_price_per_million_usd = 12;
+  // Стоимость по нашим ценам. Пустая строка = цены модели нет в каталоге.
+  string cost_usd = 13;
+  // Стоимость по справочным ценам OpenRouter. Пустая строка = цен OpenRouter нет.
+  string openrouter_cost_usd = 14;
+  // Справочные цены OpenRouter, $ за 1M токенов (для справки в UI).
+  string openrouter_input_price_per_million_usd = 15;
+  string openrouter_output_price_per_million_usd = 16;
+  string openrouter_cache_price_per_million_usd = 17;
 }
 
 message ListSubscriptionsRequest {}

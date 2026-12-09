@@ -1218,6 +1218,25 @@ public sealed class InMemoryBillingRepository : IBillingRepository, IInMemoryBil
             var ok = rows.Where(r => r.Success).ToList();
             var snapshots = _quotaSnapshots.Where(s => ids.Contains(s.ConnectionId)).ToList();
 
+            // In-memory репозиторий не держит каталог цен (billing.model_prices), поэтому
+            // стоимость по моделям здесь не выводится: SubscriptionCost с null во всех
+            // ставках — это честное «цены неизвестны», а не ноль рублей.
+            var perModel = rows
+                .GroupBy(r => new { r.Provider, r.Model })
+                .Select(g =>
+                {
+                    var modelsOk = g.Where(r => r.Success).ToList();
+                    return new SubscriptionModelLine(
+                        g.Key.Provider, g.Key.Model,
+                        g.Sum(r => r.TokensInput), g.Sum(r => r.TokensOutput),
+                        g.Sum(r => r.TokensCacheRead), g.Sum(r => r.TokensCacheCreation),
+                        g.Sum(r => r.TokensReasoning), g.Count(), modelsOk.Count,
+                        new SubscriptionCost(null, null, null, null, null));
+                })
+                .OrderByDescending(m => m.ConsumedInput + m.ConsumedOutput + m.ConsumedCacheRead
+                                        + m.ConsumedCacheCreation + m.ConsumedReasoning)
+                .ToList();
+
             return new SubscriptionRawData(
                 sub.Id, sub.Vendor, sub.Plan, sub.MonthlyPriceUsd, sub.LimitKind, sub.LimitUnit,
                 sub.LimitValue, sub.ResetWindow, sub.StartsAtUtc, sub.EndsAtUtc, sub.Status,
@@ -1229,7 +1248,8 @@ public sealed class InMemoryBillingRepository : IBillingRepository, IInMemoryBil
                 ok.Sum(r => r.TokensCacheRead), ok.Sum(r => r.TokensCacheCreation),
                 ok.Sum(r => r.TokensReasoning), ok.Count,
                 snapshots, watermark,
-                rows.Count > 0 ? rows.Max(r => r.TimestampUtc) : null);
+                rows.Count > 0 ? rows.Max(r => r.TimestampUtc) : null,
+                perModel);
         }).ToList();
 
         return Task.FromResult<IReadOnlyList<SubscriptionRawData>>(result);

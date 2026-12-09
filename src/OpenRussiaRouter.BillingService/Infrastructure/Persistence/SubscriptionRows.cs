@@ -88,3 +88,40 @@ internal sealed class QuotaSnapshotRow
 
     public DateTime CollectedAtUtc { get; set; }
 }
+
+/// <summary>
+/// Одна модель внутри подписки вместе с ценами каталога. Цены nullable: у части
+/// моделей справочных цен OpenRouter в каталоге нет, и это нормально.
+/// </summary>
+internal sealed class SubscriptionModelUsageRow
+{
+    public string Provider { get; set; } = string.Empty;
+
+    public string Model { get; set; } = string.Empty;
+
+    public long ConsumedInput { get; set; }
+
+    public long ConsumedOutput { get; set; }
+
+    public long ConsumedCacheRead { get; set; }
+
+    public long ConsumedCacheCreation { get; set; }
+
+    public long ConsumedReasoning { get; set; }
+
+    public long ConsumedRequests { get; set; }
+
+    public long BilledRequests { get; set; }
+
+    public decimal? InputPrice { get; set; }
+
+    public decimal? OutputPrice { get; set; }
+
+    public decimal? CachePrice { get; set; }
+
+    public decimal? OrInputPrice { get; set; }
+
+    public decimal? OrOutputPrice { get; set; }
+
+    public decimal? OrCachePrice { get; set; }
+}

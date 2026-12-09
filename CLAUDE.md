@@ -501,7 +501,9 @@ ssh -i "$env:USERPROFILE\.ssh\id_ed25519_opencode" -o StrictHostKeyChecking=yes 
 - 4 ГБ RAM. Сервисы собираются по одному (`update-prod.sh`), параллельная сборка может упереться в OOM.
 - `/etc/resolv.conf` зафиксирован (`chattr +i`) на Яндекс DNS. Дефолтный резолвер хостера 195.208.4.1
   отдавал устаревший NXDOMAIN и мусорные A-записи.
-- Из РФ `api.telegram.org` режется по SNI. tg-бот ходит в Bot API (`https://api.telegram.org`) через внешний HTTP-прокси (`85.158.60.57:9355`), заданный в `/opt/rawrter-tg-bot/.env` через встроенный механизм Node 24 (`NODE_USE_ENV_PROXY=1`, `HTTPS_PROXY`, `NO_PROXY=127.0.0.1,localhost,webapp`). Старый Caddy-прокси `https://tg.rawrter.com` на `2.26.108.249` (`deploy/tg-proxy/`) отключён с 2026-11-06.
+- Из РФ `api.telegram.org` режется по SNI. tg-бот ходит в Bot API (`https://api.telegram.org`) через внешний HTTP-прокси `79.172.218.2:2843`, заданный в `/opt/rawrter-tg-bot/.env` через встроенный механизм Node 24 (`NODE_USE_ENV_PROXY=1`, `HTTPS_PROXY`, `NO_PROXY=127.0.0.1,localhost,webapp`). Старый Caddy-прокси `https://tg.rawrter.com` на `2.26.108.249` (`deploy/tg-proxy/`) отключён с 2026-11-06.
+- **Прокси — единственная точка отказа доставки, и её смерть не видна health-check'у.** 2026-12-08 утренний отчёт и 4 платёжных уведомления не дошли: прежний прокси `85.158.60.57:9355` отдавал `ECONNREFUSED` (с прода и с ноды), контейнер при этом `healthy`, WebApp `/internal/bot/daily-summary` отвечал 200. Диагностика: `docker logs rawrter-tg-bot | grep -E "telegram_send_connect|heartbeat_delivery_failed"` + `curl -x <proxy> https://api.telegram.org/` (валидный прокси → `401`). Успешная отправка ботом не логируется — смотреть надо именно на отсутствие ошибок. Замена прокси = правка `HTTPS_PROXY` в `.env` + `docker compose -p rawrter-tg-bot up -d --force-recreate`; рестарт в окне 07:00–24:00 UTC триггерит догоняющую отправку сводки через 5 с.
+- Прямой доступ к Telegram без прокси на этом хосте нестабилен: DNS отдаёт `149.154.166.110` (таймаут), а запиненный в compose `extra_hosts` `149.154.167.220` работает — поэтому `TELEGRAM_API_IP` не трогать.
 
 **Деплой всех сервисов** — `update-prod.sh` (git pull → sync compose → build → restart → health-gate → rollback при ошибке):
 
@@ -532,6 +534,33 @@ ssh -i "$env:USERPROFILE\.ssh\id_ed25519_opencode" -o StrictHostKeyChecking=yes 
 «9Router node setup in Kubernetes». Локальный k8s-runbook — `docs/argo-k8s-dev-runbook.md`,
 прочее — в `docs/`.
 
+## Учёт расхода подписок (SUB-002)
+
+Второй денежный контур, **не связанный с леджером**. `billing.subscription_usage` наблюдает, сколько
+токенов съедено из подписки, которую мы сами купили у провайдера (MiniMax Coding Plan и т.п.);
+в леджер клиентов эти таблицы не пишут. Смысл — видеть реальный расход против уплаченной цены.
+
+- **Источник правды — нода, а не наш gateway.** CollectorService опрашивает
+  `GET /api/integrations/usage` (форк OmniRoute, читает `usage_history`) и шлёт в Billing
+  `IngestSubscriptionUsage`. `billing.usage_records` тут не участвует: он про клиентов.
+- **Только ключи `api_keys.machine_id='orr-node'`.** Подписка делит ноду с чужим трафиком, и без
+  фильтра расход завышается на порядки (на одном Antigravity чужой `opencode`-ключ дал 3.31B
+  токенов против 73.6M наших).
+- **Watermark никогда не «сейчас»**: двигается на `max(timestamp) − 2 мин` (запись usage на ноде
+  отложена до ~31 с), `until = now − 1 мин`. Живёт в `billing.usage_collection_cursor`, поэтому
+  рестарт коллектора не сбрасывает сбор. Двигается и при полной странице — иначе `ORDER BY
+  timestamp ASC` вечно отдавал бы первую страницу.
+- **Стоимость считает отдельный `SubscriptionCostCalculator`, не `UsageCostCalculator`.** У
+  последнего инвариант «input включает cache»; у OmniRoute кэш приходит отдельно и бывает больше
+  input (86.1M против 4.2M), поэтому тот калькулятор дал бы `max(0, Input − Cache) = 0`.
+- `.proto` аддитивно расширен (разбивка по моделям, две системы цен), `ListSubscriptions` —
+  читающий RPC без s2s; мутирующие `IngestSubscriptionUsage`/`RecordQuotaSnapshots`/
+  `SaveUsageWatermark` закрыты политикой `collector`, `UpsertSubscription` — `webappadmin`.
+
+Страница — `/admin/subscriptions`. Детали и ловушки — в
+[BillingService/CLAUDE.md](src/OpenRussiaRouter.BillingService/CLAUDE.md) и
+[CollectorService/CLAUDE.md](src/OpenRussiaRouter.CollectorService/CLAUDE.md).
+
 ## Известные пробелы
 
 Актуальный список задач — в `TODO.md` и `docs/todo.md` (этот раздел устаревает быстрее всего;
@@ -546,6 +575,8 @@ ssh -i "$env:USERPROFILE\.ssh\id_ed25519_opencode" -o StrictHostKeyChecking=yes 
 | ControlPlane | `in_flight_requests` персистится и реплеится при загрузке ноды, но сверки с реальными лизами нет: счётчик дрейфует вверх и рестартом не лечится (CONTROL-004) |
 | ApiGateway | `/v1/images/generations` проксируется, но usage не пишет — картинки не биллятся |
 | ApiGateway | Констрейнт `ck_usage_outbox_status` не знает статус `usage_missing` — запросы с нулевым usage не доезжают до биллинга, ошибка глушится `try/catch` (GATEWAY-001) |
+| Подписки | `billing.subscription_quota_snapshots` пишется по всем подключениям ноды, а читается только по `connection_id` подписок — таблица растёт на весь парк |
+| Подписки | Адаптер квоты реализован только для MiniMax; Antigravity/Claude Code отдают «квоты нет». Плюс `consumed` считается по ВСЕМУ подключению, а на Antigravity оно делится с чужим трафиком |
 
 
 ## OmniRoute (AI-гейтвей) — развёрнут на ноде `31.76.49.2`
@@ -608,6 +639,19 @@ OmniRoute на ноде — **замена ноды 9Router**, а не отде�
   поэтому capability-фильтр не отдаёт ей трафик — она безопасно висит `enabled=true`.
   Учти: `IntegrationKeySyncWorker` при этом **уже** заливает на неё все пользовательские
   ключи из AuthService (это by design, без ключей нода ответила бы 401 на весь трафик).
+- **Модель, которой нет в статическом каталоге ноды, получает 128 000 токенов контекста.**
+  Гейт `finalOutputBudget` (`open-sse/handlers/chatCore/`) режет запрос раньше провайдера:
+  OpenAI-ветка → `Input exceeds context window for minimax/MiniMax-M4: … limit 128000`,
+  Anthropic-ветка (`/v1/messages`) → `prompt is too long: N tokens > 128000 maximum`.
+  Так было с `MiniMax-M4` (вышел 2026-12-03, в реестре 3.8.56 его нет) — писали в DSH «1M»,
+  получали 400 на 130–200K. Приоритет источников лимита: `CONTEXT_LENGTH_<PROVIDER>` /
+  `CONTEXT_LENGTH_DEFAULT` → `model_context_overrides` (`source=manual`) → models.dev →
+  `defaultContextLength` реестра → generic 128000. Лечится точечно, без пересборки образа —
+  per-model override в SQLite ноды через дашборд (провайдер → модель → 🪟 Context Window
+  Override) или API `PUT /api/provider-models` с cookie сессии:
+  `{"provider":"minimax","modelId":"MiniMax-M4","contextWindowOverride":1000000}`.
+  После правки `/v1/models` ноды сразу отдаёт новое значение, 150K-запросы проходят.
+  **Не путать с вендорским лимитом:** проверяй именно так (запросом), а не по каталогу.
 
 ### ⛔ Правило сборки образа (важно)
 

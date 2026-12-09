@@ -150,8 +150,11 @@ gRPC-вызовы, но проверяет лишь список мутирую�
 `DeleteTag`, `CreatePayment`, `AttachProviderRef`, `ConfirmPaymentByProvider`, `ApplyPaymentEvent`,
 `AcquireStalePayments`, `UpsertModelProvider`, `DeleteModelProvider`,
 **`GrantStartBalance`, `GrantFirstTopUpBonus`, `SetPlatformSetting`** (последние три — «печатает
-деньги»/правит настройки; T-002). Читающие методы (`GetBalance`, `ListPublicModels`, `GetFxQuote`,
-`HasUserHadPaidTopUp`, `GetPromotionSettings`, …) открыты намеренно. Клиент присылает
+деньги»/правит настройки; T-002), а также SUB-002 — `IngestSubscriptionUsage`,
+`RecordQuotaSnapshots`, `SaveUsageWatermark` (caller `collector`) и `UpsertSubscription`
+(caller `webappadmin`). Читающие методы (`GetBalance`, `ListPublicModels`, `GetFxQuote`,
+`HasUserHadPaidTopUp`, `GetPromotionSettings`, **`ListSubscriptions`, `GetUsageWatermark`**, …)
+открыты намеренно. Клиент присылает
 `x-orr-caller` + `x-orr-s2s-token`; токен ищется в `ServiceAuth:Tokens` и сравнивается
 constant-time, затем caller проверяется по `ServiceAuth:MethodPolicies[method]`. Отсутствующая
 политика для защищённого метода — **fail closed** (`Unauthenticated`,
@@ -166,7 +169,7 @@ constant-time, затем caller проверяется по `ServiceAuth:Method
  По образцу `PaymentStartupGuard`; ни в коем случае не ослаблять — иначе интерцептору не с чем
   сравнивать токен, и любой, кто дотянется до порта 5002, обходят s2s полностью.
 
-## Схема БД (`db/migrations/billing/`, 36 файлов)
+## Схема БД (`db/migrations/billing/`, 37 файлов)
 
 | Таблица | Что |
 |---|---|
@@ -180,6 +183,10 @@ constant-time, затем caller проверяется по `ServiceAuth:Method
 | `billing.payment_events` | сырые события провайдера, `processed`/`attempts`, unique `(provider, provider_event_id)` либо `(payment_id, event_type)` |
 | `billing.tags` (011), `billing.model_providers` (020), `billing.platform_settings` (015) | справочники и key/value-настройки |
 | `billing.user_balances` (026) | денормализованный баланс (`user_id PK`, `balance_amount numeric(18,6)`); синхронизируется при каждом INSERT в `ledger_entries` (CTE в `AddLedgerEntryAsync`) и атомарно дебетируется в `RecordUsageWithTransactionAsync` (T-028) |
+| `billing.subscription_usage` (035) | **не $-биллинг**, а учёт расхода подписки: строка на строку `usage_history` ноды, **PK `usage_history_id`** — перекрытие окон при сборе не даёт дубля. Только ключи `api_keys.machine_id='orr-node'` |
+| `billing.usage_collection_cursor` (035) | watermark сбора на ноду (`node_id PK`, `watermark_utc`) — живёт в БД, чтобы рестарт коллектора не сбрасывал сбор на начало истории |
+| `billing.subscription_quota_snapshots` (035) | снапшоты остатка квоты (`connection_id`, `window_key`, `remaining_percent`, `reset_at_utc`, `collected_at_utc`); вход для оценки ёмкости |
+| `billing.subscriptions` + `billing.subscription_connections` (035) | справочник подписок (`monthly_price_usd`, `limit_kind`, `reset_window`, `status`) и привязка `connection_id → subscription_id` |
 
 `UpsertModelAsync` мержит описания хитро: перезаписывает описания/контекст/модальности только когда
 пришёл `description_source`, иначе `COALESCE` — ручные правки не затираются авто-обогащением.
@@ -293,6 +300,52 @@ model … on the server») при живой квоте ~99%: запрос ви�
 уровней reasoning. `false` разрешает полной синхронизации с 9Router заменить список; `true`
 сохраняет только пересечение с текущими возможностями ноды. Новые поля добавляются только
 additive-миграциями и additive protobuf-полями.
+
+## Учёт расхода подписок (SUB-002)
+
+Не путать с $-биллингом. `billing.subscription_usage` — это **наблюдение**, сколько токенов
+съедено из купленной нами подписки провайдера (MiniMax Coding Plan и т.п.). Деньги клиентов
+живут отдельно, в леджере, и эти таблицы в леджер не пишут.
+
+Конвейер: CollectorService опрашивает ноду `GET /api/integrations/usage` →
+`IngestSubscriptionUsage` → `billing.subscription_usage`; отдельно `RecordQuotaSnapshots`
+кладёт снапшоты квоты. Страница `/admin/subscriptions` читает `ListSubscriptions`.
+
+Инварианты сбора (нарушение = потеря или двойной счёт данных):
+- **Только ключи `api_keys.machine_id='orr-node'`.** Подписка делит ноду с чужим трафиком:
+  на одном Antigravity `opencode`-ключ даёт 3.31B токенов против 73.6M наших. Без фильтра
+  расход завышается на порядки.
+- **Watermark двигается на `max(timestamp) − 2 мин`, никогда на «сейчас».** Запись usage на
+  ноде отложена (`USAGE_RETRY_DELAYS_MS`, до ~31 с), строка с `T` появляется в `T+31s`.
+  Перекрытие 2 мин + дедуп по PK `usage_history_id` закрывают окно. `until = now − 1 мин`.
+- **Watermark двигается и при `fullPage`.** Собранная страница уже в Billing, а `until` растёт
+  при неподвижном `since` — иначе `ORDER BY timestamp ASC` вечно возвращал бы первую страницу
+  и хвост окна не прочитался бы никогда.
+- **Оценка ёмкости считается только по интервалу снапшотов.** Числитель (`consumed`) обязан
+  покрывать ровно `[first.CollectedAtUtc, last.CollectedAtUtc]` выбранного окна, поэтому в
+  адаптер уходит `Func<from,to,long>`, а не готовое число: расход «за всё время» даёт ёмкость,
+  завышенную в разы и зависящую от `InitialLookback` коллектора, а не от подписки.
+
+### Стоимость считает `SubscriptionCostCalculator`, а НЕ `UsageCostCalculator`
+
+Это главная ловушка раздела. У `UsageCostCalculator` из BuildingBlocks инвариант
+**«`Input` включает `Cache`»**, поэтому он биллит `Input − Cache`. У ноды OmniRoute наоборот:
+`cache_read` приходит отдельным счётчиком и на живой подписке MiniMax больше input
+(86.1M против 4.2M). Применение того калькулятора даёт `max(0, Input − Cache) = 0` и
+**обнуляет всю стоимость**. Поэтому каждая компонента считается по своей ставке независимо.
+
+`reasoning` отдельной ставки не имеет: на данных ноды он всегда меньше `output`
+(подмножество, как у OpenAI) — отдельный счёт был бы двойным.
+
+Различие «нет цены» и «цена ноль» сохранено насквозь: `null` → пустая строка в proto → «—» в UI;
+явный `0` в каталоге → известная нулевая стоимость. Смешивать нельзя, иначе бесплатная модель
+и модель без цены выглядят одинаково. У части antigravity-моделей цен OpenRouter в каталоге нет —
+это норма, не баг.
+
+Цена подписки (`monthly_price_usd`) редактируется на той же странице. `UpsertSubscription`
+заменяет строку целиком, поэтому `BillingProvider.UpdateSubscriptionPriceAsync` сначала читает
+текущее состояние и отправляет его же с новой ценой — иначе снесли бы `connection_ids`,
+окно сброса и статус.
 
 ## Уведомления Telegram-бота (BOT-003)
 

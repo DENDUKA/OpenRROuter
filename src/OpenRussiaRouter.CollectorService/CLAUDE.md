@@ -60,6 +60,10 @@ observable-гейджи никогда не создаются и метрик �
 | `OpenRouter:Enabled` | `true` | `false` — воркер тихо ничего не делает |
 | `OpenRouter:BaseUrl` | `https://openrouter.ai/` | базовый адрес, запрос `GET api/v1/models` |
 | `OpenRouter:RefreshInterval` | `00:30:00` | период обновления каталога (1мин…6ч) |
+| `UsageCollector:PollInterval` | `00:02:00` | период сбора расхода подписок (30с…1ч) |
+| `UsageCollector:BatchSize` | `1000` | размер страницы `GET /api/integrations/usage` (1…10000) |
+| `UsageCollector:InitialLookback` | `30.00:00:00` | на сколько назад начинать, когда watermark ещё не задан (1мин…30д) |
+| `ServiceAuth:BillingCaller` / `ServiceAuth:Tokens:collector` | `collector` / — | s2s к Billing; **пустой токен роняет старт** |
 
 **Ключ OpenRouter не нужен** — `OpenRouterCatalogClient` ходит на публичный `api/v1/models` без
 авторизации. `OPENROUTER_API_KEY` в репозитории — это секрет **ноды f9router**, к Collector'у
@@ -177,6 +181,37 @@ combo-алиас) схлопываются по `(NodeId, ConnectionId, ModelId)
 `orr_node_model_catalog` — единственный источник для дашборда `ORR Nodes & Provider Limits`
 в части «какие модели нода отдаёт и что из них мы продаём»: в Postgres связки
 нода↔подключение↔модель нет вообще.
+
+## Сбор расхода подписок — `SubscriptionUsagePollingWorker` (SUB-002)
+
+Отдельный цикл от `NodePollingWorker`, свой интервал (`UsageCollector:PollInterval`, 2 мин).
+Тянет `GET /api/integrations/usage?since=&until=&limit=` и отправляет строки в Billing через
+`IBillingUsageSink` (`GrpcBillingUsageSink`), плюс складывает снапшоты квоты
+(`RecordQuotaSnapshots`). Сам Collector по-прежнему без БД: **watermark живёт в Billing**
+(`GetUsageWatermark`/`SaveUsageWatermark`), поэтому рестарт не сбрасывает сбор на начало истории.
+
+Инварианты (нарушение = потеря или дубль данных):
+- **`until = now − 1 мин`, `since = watermark − 2 мин`.** Запись `usage_history` на ноде отложена
+  (`USAGE_RETRY_DELAYS_MS`, до ~31 с): строка с `T` появляется в `T+31s`. Перекрытие 2 мин
+  закрывает окно, дубли отсекает PK `usage_history_id` на стороне Billing.
+- **Watermark = `nextSince − overlap`, то есть последний ПРОЧИТАННЫЙ timestamp, а не «сейчас».**
+  Сдвиг на wall-clock молча пропустил бы ещё не записанные строки.
+- **Watermark двигается и при `fullPage: true`.** Собранная страница уже отправлена, а `until`
+  растёт при неподвижном `since` — иначе `ORDER BY timestamp ASC` вечно возвращал бы первую
+  страницу, и хвост окна не прочитался бы никогда (это уже было багом).
+- Первый запуск без watermark → `InitialLookback` (30 дней).
+
+`s2s`: три RPC в Billing защищены, политика `collector`. `ServiceAuthClientInterceptor` стоит
+на Billing-клиенте **в дополнение** к `GrpcDeadlineInterceptor`; пустой
+`ServiceAuth:Tokens:collector` роняет старт (fail-closed). Токен в `appsettings.json` пустой —
+секрет приходит из env (`ServiceAuth__Tokens__collector`).
+
+⚠️ **proto3 `string` не принимает `null`.** `GrpcBillingUsageSink` обязан коалесить каждое
+необязательное текстовое поле в `string.Empty`: нода отдаёт `usage_provenance: null`, когда в её
+SQLite нет такой колонки (эндпоинт подставляет `NULL AS usage_provenance` намеренно). Пропущенный
+`?? string.Empty` даёт `ArgumentNullException` из сеттера, цикл падает каждые 2 минуты и **ни одна
+строка не доезжает до Billing** — именно так это и сломалось на первом деплое. Покрыто
+`GrpcBillingUsageSinkTests`.
 
 ## OpenRouter — `OpenRouterCatalogPoller` ([файл](Application/OpenRouter/OpenRouterCatalogPoller.cs))
 

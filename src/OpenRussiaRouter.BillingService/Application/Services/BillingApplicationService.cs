@@ -1095,7 +1095,7 @@ public sealed partial class BillingApplicationService(
             true,
             $"Прогноз по {usedPercent:0.#}% израсходованного окна "
             + $"(с {windowStart:yyyy-MM-dd HH:mm} UTC): {perPeriod:0.##} окна "
-            + $"{estimate.WindowKey} по {PaidPeriodLength.TotalDays:0.#} дн. — полная ёмкость месяца.",
+            + $"{estimate.WindowKey} в периоде {PaidPeriodLength.TotalDays:0.#} дн. — полная ёмкость месяца.",
             estimate.WindowLength, PaidPeriodLength, perPeriod, windowTokens, windowCost, windowCostOr);
     }
 

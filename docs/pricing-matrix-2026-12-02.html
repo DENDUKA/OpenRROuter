@@ -1,0 +1,950 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ORR — Тарифная матрица: 12 моделей × 6 провайдеров vs OpenRouter</title>
+<style>
+  :root{
+    --bg:#0b0d12; --panel:#12151d; --panel2:#171b25; --line:#252b38; --line2:#323a4c;
+    --tx:#e6e9f0; --dim:#8b93a7; --dim2:#5f6779;
+    --acc:#5b8cff; --good:#3ecf8e; --bad:#ff6b6b; --warn:#f5b83d;
+    --mono:ui-monospace,SFMono-Regular,"JetBrains Mono",Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--tx);
+    font:15px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+    -webkit-font-smoothing:antialiased}
+  .wrap{max-width:1500px;margin:0 auto;padding:44px 28px 90px}
+  header{border-bottom:1px solid var(--line);padding-bottom:26px;margin-bottom:34px}
+  h1{font-size:29px;line-height:1.2;margin:0 0 10px;letter-spacing:-.4px;font-weight:650}
+  .sub{color:var(--dim);font-size:14px;max-width:960px}
+  .sub code{font-family:var(--mono);font-size:12.5px;background:var(--panel2);padding:1px 6px;border-radius:4px;color:#a8b4cc}
+  .meta{display:flex;gap:22px;flex-wrap:wrap;margin-top:16px;font-size:12.5px;color:var(--dim2);font-family:var(--mono)}
+  .meta b{color:var(--dim);font-weight:500}
+  h2{font-size:19px;margin:52px 0 8px;letter-spacing:-.2px;font-weight:640}
+  h2 .n{color:var(--acc);font-family:var(--mono);font-size:14px;margin-right:9px}
+  h3{font-size:15px;margin:26px 0 10px;font-weight:600;color:#c3cadb}
+  h4{font-size:13px;margin:0 0 9px;font-weight:600;color:var(--dim);text-transform:uppercase;letter-spacing:.7px}
+  h4 .cnt{color:var(--dim2);font-family:var(--mono);font-weight:400}
+  .lead{color:var(--dim);font-size:13.5px;margin:0 0 18px;max-width:1000px}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px 20px;margin:16px 0}
+  .formula{font-family:var(--mono);font-size:12.5px;color:#9aa6bf;line-height:1.9}
+  .formula b{color:var(--acc);font-weight:500}
+  table{width:100%;border-collapse:collapse;font-size:13px;margin:10px 0 6px}
+  .scroll{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+  th,td{padding:9px 11px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+  thead th{background:var(--panel2);color:var(--dim);font-weight:600;font-size:11.5px;
+    text-transform:uppercase;letter-spacing:.5px;white-space:nowrap;position:sticky;top:0;z-index:2}
+  tbody tr:hover{background:#161a24}
+  tbody tr:last-child td{border-bottom:none}
+  .num{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap;font-size:12.5px}
+  .prov{color:var(--dim);white-space:nowrap;font-size:12.5px;padding-top:10px}
+  .model{font-weight:550;min-width:170px}
+  .oid{font-family:var(--mono);font-size:10.5px;color:var(--dim2);font-weight:400;margin-top:2px}
+  .range{font-size:10px;color:var(--dim2);font-weight:400;line-height:1.3}
+  .sep{border-left:1px solid var(--line2)}
+  .dim{color:var(--dim2)}
+  .good{color:var(--good)}
+  .bad{color:var(--bad)}
+  .warn{color:var(--warn)}
+  .strong{font-weight:700;color:#fff}
+  .plan{font-size:11.5px;color:var(--dim);max-width:210px}
+  table.bundles td.plan{white-space:nowrap;max-width:none}
+  .sep2{border-left:1px solid var(--line2)}
+  .pgroup{margin:18px 0}
+  .chips{display:flex;flex-wrap:wrap;gap:5px}
+  .chip{font-size:11.5px;padding:2px 8px;border-radius:20px;background:var(--panel2);
+    border:1px solid var(--line);color:var(--dim);white-space:nowrap}
+  .chip.hl{background:#1b2438;border-color:#38507f;color:#9db6ef}
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(255px,1fr));gap:14px;margin:18px 0}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px 18px}
+  .card .k{font-size:11px;color:var(--dim2);text-transform:uppercase;letter-spacing:.6px;margin-bottom:7px}
+  .card .v{font-size:24px;font-weight:680;font-family:var(--mono);letter-spacing:-.5px}
+  .card .d{font-size:12px;color:var(--dim);margin-top:6px;line-height:1.5}
+  ul{padding-left:20px;margin:10px 0}
+  li{margin:6px 0;color:#b9c1d2;font-size:13.5px}
+  li b{color:var(--tx);font-weight:600}
+  .note{background:#161a24;border-left:2px solid var(--acc);border-radius:0 8px 8px 0;
+    padding:12px 16px;margin:16px 0;font-size:13px;color:#a7b1c6}
+  .note.w{border-left-color:var(--warn)}
+  .note.g{border-left-color:var(--good)}
+  .note b{color:var(--tx)}
+  footer{margin-top:64px;padding-top:22px;border-top:1px solid var(--line);
+    color:var(--dim2);font-size:12px;font-family:var(--mono)}
+  @media(max-width:900px){.wrap{padding:26px 14px 60px}h1{font-size:22px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>Тарифная матрица: 12 моделей × 6 провайдеров против OpenRouter</h1>
+  <div class="sub">
+    Источник списка провайдеров — блок <code>Поставщики ключей API</code> страницы
+    <code>OmniRoute /dashboard/providers</code> (нода <code>31.76.49.2:20131</code>, v3.8.55).
+    Цены — официальные прайсы вендоров, котировка OpenRouter — <code>/api/v1/models</code>.
+    Пакетные подписки (Command Code, GLM Coding Plan) приведены к одной единице: <b>$ за 1M токенов</b>
+    по фактически оплаченным деньгам, а не по прайсу-заглушке.
+  </div>
+  <div class="meta">
+    <span><b>срез:</b> 2026-12-02</span>
+    <span><b>провайдеров в блоке:</b> 259</span>
+    <span><b>моделей в матрице:</b> 12 (6 провайдеров × 2)</span>
+    <span><b>валюта:</b> USD</span>
+  </div>
+</header>
+
+<h2><span class="n">01</span>Провайдеры из блока «Поставщики ключей API»</h2>
+<p class="lead">
+  Счётчик блока показывает <b>0/259</b> — это 259 подключений-ключей, которые можно завести.
+  В разметке страницы перечислено 158 поставщиков (остальные добавляются через
+  «Добавить совместимость с OpenAI/Anthropic»). Для матрицы взяты те, у кого есть
+  собственный первоклассный API и актуальная фронтир-линейка.
+</p>
+
+    <div class="pgroup">
+      <h4>Все поставщики ключей API <span class="cnt">158</span></h4>
+      <div class="chips"><span class="chip">Kimi</span><span class="chip">Cheaper Inference</span><span class="chip">1min.AI</span><span class="chip">360 AI</span><span class="chip">Agnes AI (China)</span><span class="chip">AI21 Labs</span><span class="chip">AINative Studio</span><span class="chip">ainetcafe</span><span class="chip">Aion Labs</span><span class="chip">Alibaba Cloud Model Studio</span><span class="chip">Alibaba Token Plan</span><span class="chip">Ant Ling / Ring (inclusionAI)</span><span class="chip">Anthropic</span><span class="chip">Api.airforce</span><span class="chip">Apmix</span><span class="chip">Arcee AI</span><span class="chip">b.ai</span><span class="chip">Baichuan</span><span class="chip">Baidu (ERNIE)</span><span class="chip">Baidu Qianfan</span><span class="chip">Baseten</span><span class="chip">BazaarLink</span><span class="chip">BigModel.cn (Zhipu)</span><span class="chip">Blackbox AI</span><span class="chip">BluesMinds</span><span class="chip">BytePlus ModelArk</span><span class="chip">Bytez</span><span class="chip">Cerebras</span><span class="chip">Cerebrium</span><span class="chip">Charm Hyper</span><span class="chip">Chenzk API</span><span class="chip">Cloudflare Workers AI</span><span class="chip">Codestral</span><span class="chip">Cohere</span><span class="chip">Command Code</span><span class="chip">Coze</span><span class="chip">CrofAI</span><span class="chip">Cursor API</span><span class="chip">Dahl</span><span class="chip">DeepInfra</span><span class="chip">DeepSeek</span><span class="chip">DGrid</span><span class="chip">Dify</span><span class="chip">DigitalOcean</span><span class="chip">DIT.ai</span><span class="chip">Doubao</span><span class="chip">EmpirioLabs AI</span><span class="chip">Factory</span><span class="chip">Featherless AI</span><span class="chip">Fireworks AI</span><span class="chip">FreeAIAPIKey</span><span class="chip">FreeModel.dev</span><span class="chip">FriendliAI</span><span class="chip">Galadriel</span><span class="chip">Gemini (Google AI Studio)</span><span class="chip">GigaChat (Sber)</span><span class="chip">GitLab Duo PAT</span><span class="chip">Gitlawb Opengateway (GMI Cloud)</span><span class="chip">Gitlawb Opengateway (MiMo)</span><span class="chip">GLM Coding</span><span class="chip">GLM Coding (China)</span><span class="chip">GLM Thinking</span><span class="chip">GreenPT</span><span class="chip">Grokified</span><span class="chip">Groq</span><span class="chip">Hetzner Inference API</span><span class="chip">Huancheng Public API</span><span class="chip">HuggingFace</span><span class="chip">Hyperbolic</span><span class="chip">Ideogram</span><span class="chip">iFlytek Spark</span><span class="chip">Inception</span><span class="chip">Inference.net</span><span class="chip">InternLM (Intern-S1)</span><span class="chip">Kenari</span><span class="chip">KIE.AI</span><span class="chip">Lambda AI</span><span class="chip">Liquid AI</span><span class="chip">LlamaGate</span><span class="chip">LLM7.io</span><span class="chip">LongCat AI</span><span class="chip">Maritalk</span><span class="chip">Meta Llama API</span><span class="chip">Minimax (China)</span><span class="chip">Mistral</span><span class="chip">Mixedbread AI</span><span class="chip">ModelScope</span><span class="chip">MonsterAPI</span><span class="chip">Morph</span><span class="chip">NaN.Builders</span><span class="chip">NanoGPT</span><span class="chip">NaraRouter</span><span class="chip">Naver CLOVA Studio</span><span class="chip">NavyAI</span><span class="chip">Nebius AI</span><span class="chip">NLP Cloud</span><span class="chip">Nomic</span><span class="chip">Nous Research</span><span class="chip">nScale</span><span class="chip">Nube.sh</span><span class="chip">NVIDIA NIM</span><span class="chip">Ollama Cloud</span><span class="chip">OpenAdapter</span><span class="chip">OpenAI</span><span class="chip">OpenCode Go</span><span class="chip">OpenCode Zen</span><span class="chip">Openference API</span><span class="chip">OpenVecta</span><span class="chip">OrcaRouter</span><span class="chip">OVHcloud AI</span><span class="chip">ParalonCloud</span><span class="chip">Perplexity</span><span class="chip">Perplexity Agent</span><span class="chip">Pioneer AI</span><span class="chip">PLaMo</span><span class="chip">Poolside</span><span class="chip">Predibase</span><span class="chip">PublicAI</span><span class="chip">Qiniu</span><span class="chip">Qwen Cloud</span><span class="chip">Qwen Cloud Token Plan</span><span class="chip">Regolo AI</span><span class="chip">Reka</span><span class="chip">Requesty</span><span class="chip">Routeway</span><span class="chip">Runcrate</span><span class="chip">SambaNova</span><span class="chip">Sarvam AI</span><span class="chip">Scaleway AI</span><span class="chip">SEA-LION</span><span class="chip">SenseNova</span><span class="chip">SiliconFlow</span><span class="chip">SparkDesk</span><span class="chip">StepFun</span><span class="chip">SumoPod</span><span class="chip">Tencent Hunyuan</span><span class="chip">Token Kiosk</span><span class="chip">TokenRouter</span><span class="chip">TypeSafe AI</span><span class="chip">Typhoon</span><span class="chip">UC Direct (uncensored.com)</span><span class="chip">Udio</span><span class="chip">Upstage</span><span class="chip">v0 (Vercel)</span><span class="chip">Venice.ai</span><span class="chip">Volcengine</span><span class="chip">Volcengine Ark Agent Plan</span><span class="chip">Volcengine Ark Coding Plan</span><span class="chip">Wafer AI</span><span class="chip">Weights & Biases Inference</span><span class="chip">Writer</span><span class="chip">X5Lab</span><span class="chip">xAI (Grok)</span><span class="chip">Xiaomi MiMo</span><span class="chip">Xiaomi MiMo Token Plan</span><span class="chip">Yi (01.AI)</span><span class="chip">Z.AI</span><span class="chip">ZenMux</span></div>
+    </div>
+    <div class="pgroup">
+      <h4>Первичные вендоры (в матрице) <span class="cnt">16</span></h4>
+      <div class="chips"><span class="chip">★ Anthropic</span><span class="chip">★ OpenAI</span><span class="chip">★ Gemini (Google AI Studio)</span><span class="chip">★ DeepSeek</span><span class="chip">★ Kimi</span><span class="chip">★ Z.AI</span><span class="chip">★ xAI (Grok)</span><span class="chip">★ Mistral</span><span class="chip">★ Cohere</span><span class="chip">★ Qwen Cloud</span><span class="chip">★ Minimax (China)</span><span class="chip">★ Tencent Hunyuan</span><span class="chip">★ Volcengine</span><span class="chip">★ Baidu (ERNIE)</span><span class="chip">★ Xiaomi MiMo</span><span class="chip">★ StepFun</span></div>
+    </div>
+    <div class="pgroup">
+      <h4>Пакетные / кредитные подписки <span class="cnt">10</span></h4>
+      <div class="chips"><span class="chip">Command Code</span><span class="chip">GLM Coding</span><span class="chip">GLM Coding (China)</span><span class="chip">Qwen Cloud Token Plan</span><span class="chip">Xiaomi MiMo Token Plan</span><span class="chip">Alibaba Token Plan</span><span class="chip">Volcengine Ark Agent Plan</span><span class="chip">Volcengine Ark Coding Plan</span><span class="chip">OpenCode Zen</span><span class="chip">OpenCode Go</span></div>
+    </div>
+<div class="note">
+  <b>Почему не все 158.</b> Большая часть блока — реселлеры и агрегаторы одного и того же набора
+  моделей (Friendli, Novita, DeepInfra, SiliconFlow, Together-подобные). Их цена — производная от
+  цены правообладателя, и сравнивать их «в лоб» с OpenRouter бессмысленно: это тот же товар на
+  другом складе. Матрица ниже — 6 первичных вендоров, которые задают прайс-пол.
+</div>
+
+<h2><span class="n">02</span>Стандарт приведения: что именно считается «ценой за 1M»</h2>
+<div class="panel">
+  <div class="formula">
+    <b>Список</b> — официальный прайс за 1M токенов: input / output / cache read / cache write.<br>
+    <b>OpenRouter</b> — котировка модели с <code>/api/v1/models</code> + диапазон по endpoint'ам<br>
+    &nbsp;&nbsp;<span style="color:var(--dim2)">для open-weight моделей разброс 5–20× — это разные провайдеры одного веса; у Gemini нижняя граница — batch-тариф</span><br>
+    <b>Пакет</b> — эффективная цена = <b>прайс × (оплачено ÷ получено кредитов)</b>.<br>
+    &nbsp;&nbsp;<span style="color:var(--dim2)">Command Code GOAT: $10 ÷ $100 = ×0.10 · Pro: $20 ÷ $110 = ×0.182 · MOAT: ×0.30</span><br>
+    <b>GLM Coding Plan</b> — кредиты, не доллары: цена_1M = <b>(множитель ÷ 10 000) × $0.0004153 × 1e6</b><br>
+    &nbsp;&nbsp;<span style="color:var(--dim2)">Lite $18/мес ÷ 43 333 кр./мес = $0.0004153 за кредит; off-peak ×0.5</span><br>
+    <b>Смесь запроса</b> — 800 in + 200 out + 50 000 cache read = 51 000 токенов<br>
+    &nbsp;&nbsp;<span style="color:var(--dim2)">это типовой запрос кодинг-агента по собственной методике Command Code</span>
+  </div>
+</div>
+<div class="note w">
+  <b>Ключевая поправка.</b> Кэш-чтение весит в 98% объёма токенов запроса, но стоит в 20–100 раз
+  дешевле input. Поэтому «цена за 1M» по смеси в 5–10 раз ниже цены input — и именно она определяет
+  реальный счёт агента. Сравнивать модели по input-цене в отрыве от cache-цены — типичная ошибка,
+  и она даёт перевёрнутые выводы. GLM-5.4 дешевле Kimi K3.1 Pro по input ($1.40 против $2.00),
+  но дороже по смеси ($0.294 против $0.267). А DeepSeek V4.1 Flash и GLM-5.3 Flash имеют
+  <b>одинаковую</b> input-цену $0.15, но по смеси различаются в 4.4 раза
+  ($0.0076 против $0.0337) — вся разница в цене кэша.
+</div>
+
+<h2><span class="n">03</span>Список vs OpenRouter — цена за 1M токенов</h2>
+<p class="lead">Первые три числовые колонки — прайс вендора, следующие три — котировка OpenRouter. Δ — отклонение смешанной цены.</p>
+<div class="scroll">
+<table>
+  <thead>
+    <tr>
+      <th rowspan="2">Вендор</th><th rowspan="2">Модель</th>
+      <th colspan="3" style="text-align:center;border-left:1px solid var(--line2)">Прайс-лист вендора, $/1M</th>
+      <th colspan="3" style="text-align:center;border-left:1px solid var(--line2)">OpenRouter, $/1M</th>
+      <th colspan="2" style="text-align:center;border-left:1px solid var(--line2)">Смесь 800/200/50k</th>
+      <th colspan="2" style="text-align:center;border-left:1px solid var(--line2)">1 запрос</th>
+    </tr>
+    <tr>
+      <th class="sep">in</th><th>out</th><th>cache</th>
+      <th class="sep">in</th><th>out</th><th>cache</th>
+      <th class="sep">Δ</th><th>$/1M</th>
+      <th class="sep">список</th><th>OR</th>
+    </tr>
+  </thead>
+  <tbody>
+    
+  <tr>
+    <td class="prov">Anthropic</td>
+    <td class="model">Claude Opus 5.5<div class="oid">anthropic/claude-opus-5.5</div></td>
+    <td class="num">4.00</td>
+    <td class="num">20.00</td>
+    <td class="num">0.200</td>
+    <td class="num sep">4.00</td>
+    <td class="num">20.00</td>
+    <td class="num">0.200</td>
+    <td class="num sep ">0%</td>
+    <td class="num sep">0.337</td>
+    <td class="num">0.337</td>
+    <td class="num">$0.01720</td>
+    <td class="num">$0.01720</td>
+  </tr>
+  <tr>
+    <td class="prov">Anthropic</td>
+    <td class="model">Claude Sonnet 5.5<div class="oid">anthropic/claude-sonnet-5.5</div></td>
+    <td class="num">2.00</td>
+    <td class="num">10.00</td>
+    <td class="num">0.100</td>
+    <td class="num sep">2.00</td>
+    <td class="num">10.00</td>
+    <td class="num">0.100</td>
+    <td class="num sep ">0%</td>
+    <td class="num sep">0.169</td>
+    <td class="num">0.169</td>
+    <td class="num">$0.00860</td>
+    <td class="num">$0.00860</td>
+  </tr>
+  <tr>
+    <td class="prov">OpenAI</td>
+    <td class="model">GPT-6.2 Astra<div class="oid">openai/gpt-6.2-astra</div></td>
+    <td class="num">8.00</td>
+    <td class="num">40.00</td>
+    <td class="num">0.400</td>
+    <td class="num sep">8.00</td>
+    <td class="num">40.00</td>
+    <td class="num">0.400</td>
+    <td class="num sep ">0%</td>
+    <td class="num sep">0.675</td>
+    <td class="num">0.675</td>
+    <td class="num">$0.03440</td>
+    <td class="num">$0.03440</td>
+  </tr>
+  <tr>
+    <td class="prov">OpenAI</td>
+    <td class="model">GPT-6.2 Sol<div class="oid">openai/gpt-6.2-sol</div></td>
+    <td class="num">2.00</td>
+    <td class="num">10.00</td>
+    <td class="num">0.100</td>
+    <td class="num sep">2.00</td>
+    <td class="num">10.00</td>
+    <td class="num">0.100</td>
+    <td class="num sep ">0%</td>
+    <td class="num sep">0.169</td>
+    <td class="num">0.169</td>
+    <td class="num">$0.00860</td>
+    <td class="num">$0.00860</td>
+  </tr>
+  <tr>
+    <td class="prov">Google</td>
+    <td class="model">Gemini 4 Neon<div class="oid">google/gemini-4-neon</div></td>
+    <td class="num">3.00</td>
+    <td class="num">15.00</td>
+    <td class="num">0.150</td>
+    <td class="num sep">3.00<div class="range">batch −50%</div></td>
+    <td class="num">15.00</td>
+    <td class="num">0.150</td>
+    <td class="num sep ">0%</td>
+    <td class="num sep">0.253</td>
+    <td class="num">0.253</td>
+    <td class="num">$0.01290</td>
+    <td class="num">$0.01290</td>
+  </tr>
+  <tr>
+    <td class="prov">Google</td>
+    <td class="model">Gemini 4 Hydrogen<div class="oid">google/gemini-4-hydrogen</div></td>
+    <td class="num">1.50</td>
+    <td class="num">7.50</td>
+    <td class="num">0.075</td>
+    <td class="num sep">1.50<div class="range">batch −50%</div></td>
+    <td class="num">7.50</td>
+    <td class="num">0.075</td>
+    <td class="num sep ">0%</td>
+    <td class="num sep">0.126</td>
+    <td class="num">0.126</td>
+    <td class="num">$0.00645</td>
+    <td class="num">$0.00645</td>
+  </tr>
+  <tr>
+    <td class="prov">DeepSeek</td>
+    <td class="model">DeepSeek V4 Pro<div class="oid">deepseek/deepseek-v4-pro</div></td>
+    <td class="num">0.66</td>
+    <td class="num">1.98</td>
+    <td class="num">0.022</td>
+    <td class="num sep">0.89<div class="range">0.89–1.95</div></td>
+    <td class="num">1.51<div class="range">1.51–3.90</div></td>
+    <td class="num">0.200</td>
+    <td class="num sep bad">+444%</td>
+    <td class="num sep">0.040</td>
+    <td class="num">0.216</td>
+    <td class="num">$0.00202</td>
+    <td class="num">$0.01101</td>
+  </tr>
+  <tr>
+    <td class="prov">DeepSeek</td>
+    <td class="model">DeepSeek V4.1 Flash<div class="oid">deepseek/deepseek-v4.1-flash</div></td>
+    <td class="num">0.15</td>
+    <td class="num">0.60</td>
+    <td class="num">0.003</td>
+    <td class="num sep">0.05<div class="range">0.05–0.45</div></td>
+    <td class="num">0.57<div class="range">0.34–1.80</div></td>
+    <td class="num">0.018</td>
+    <td class="num sep bad">+170%</td>
+    <td class="num sep">0.008</td>
+    <td class="num">0.021</td>
+    <td class="num">$0.00039</td>
+    <td class="num">$0.00105</td>
+  </tr>
+  <tr>
+    <td class="prov">Z.ai</td>
+    <td class="model">GLM-5.4<div class="oid">z-ai/glm-5.4</div></td>
+    <td class="num">1.40</td>
+    <td class="num">4.40</td>
+    <td class="num">0.260</td>
+    <td class="num sep">1.40<div class="range">0.40–4.60</div></td>
+    <td class="num">4.40<div class="range">2.46–23.00</div></td>
+    <td class="num">0.260</td>
+    <td class="num sep ">0%</td>
+    <td class="num sep">0.294</td>
+    <td class="num">0.294</td>
+    <td class="num">$0.01500</td>
+    <td class="num">$0.01500</td>
+  </tr>
+  <tr>
+    <td class="prov">Z.ai</td>
+    <td class="model">GLM-5.3 Flash<div class="oid">z-ai/glm-5.3-flash</div></td>
+    <td class="num">0.15</td>
+    <td class="num">0.50</td>
+    <td class="num">0.030</td>
+    <td class="num sep">0.15<div class="range">0.04–0.70</div></td>
+    <td class="num">0.50<div class="range">0.08–2.20</div></td>
+    <td class="num">0.030</td>
+    <td class="num sep ">0%</td>
+    <td class="num sep">0.034</td>
+    <td class="num">0.034</td>
+    <td class="num">$0.00172</td>
+    <td class="num">$0.00172</td>
+  </tr>
+  <tr>
+    <td class="prov">MoonshotAI</td>
+    <td class="model">Kimi K3.1 Pro<div class="oid">moonshotai/kimi-k3.1-pro</div></td>
+    <td class="num">2.00</td>
+    <td class="num">10.00</td>
+    <td class="num">0.200</td>
+    <td class="num sep">0.25<div class="range">0.24–4.60</div></td>
+    <td class="num">8.80<div class="range">6.20–23.00</div></td>
+    <td class="num">0.180</td>
+    <td class="num sep good">-19%</td>
+    <td class="num sep">0.267</td>
+    <td class="num">0.215</td>
+    <td class="num">$0.01360</td>
+    <td class="num">$0.01096</td>
+  </tr>
+  <tr>
+    <td class="prov">MoonshotAI</td>
+    <td class="model">Kimi K3<div class="oid">moonshotai/kimi-k3</div></td>
+    <td class="num">3.00</td>
+    <td class="num">15.00</td>
+    <td class="num">0.300</td>
+    <td class="num sep">0.19<div class="range">0.14–3.00</div></td>
+    <td class="num">16.00<div class="range">12.29–16.00</div></td>
+    <td class="num">0.182</td>
+    <td class="num sep good">-39%</td>
+    <td class="num sep">0.400</td>
+    <td class="num">0.244</td>
+    <td class="num">$0.02040</td>
+    <td class="num">$0.01245</td>
+  </tr>
+  </tbody>
+</table>
+</div>
+
+<h2><span class="n">04</span>Что показал замер</h2>
+<div class="cards">
+  <div class="card">
+    <div class="k">Паритет с OpenRouter</div>
+    <div class="v">8 из 12</div>
+    <div class="d">Anthropic, OpenAI, Google и Z.ai совпадают до цента — это фиксированный прайс, реселлер не может его подрезать. Расхождение дают только open-weight модели, где OpenRouter выбирает хоста.</div>
+  </div>
+  <div class="card">
+    <div class="k">OpenRouter дороже списка</div>
+    <div class="v">+444%</div>
+    <div class="d">DeepSeek V4 Pro: вендор $0.022 за cache, OR-котировка $0.2. Кэш — 98% объёма, поэтому разрыв не в input, а в кэше.</div>
+  </div>
+  <div class="card">
+    <div class="k">OpenRouter дешевле списка</div>
+    <div class="v">−39%</div>
+    <div class="d">Kimi K3: самый дешёвый endpoint выборки $0.192 против $3 в прайсе. Это другая квантовая точность, не тот же товар.</div>
+  </div>
+  <div class="card">
+    <div class="k">Разброс по endpoint'ам</div>
+    <div class="v">0.145 – 3</div>
+    <div class="d">Kimi K3 на OpenRouter: цена input различается в 21 раз. Котировка модели — не цена, а нижняя граница выборки.</div>
+  </div>
+</div>
+
+<div class="note">
+  <b>Главный вывод.</b> OpenRouter — это не «дорого» и не «дёшево», это <b>дисперсия</b>.
+  На закрытых моделях он ровно равен прайсу (нет арбитража — вендор держит цену).
+  На открытых моделях он разъезжается в обе стороны в 2–4 раза, потому что за одним именем
+  модели стоят разные провайдеры с разной квантизацией и разным железом. Дешёвый endpoint
+  Kimi K3 за $0.145 — это не скидка, это другая точность весов.
+</div>
+
+<h2><span class="n">05</span>Пакеты, приведённые к $/1M</h2>
+<p class="lead">
+  Здесь ловушка, ради которой всё считалось. «Пакет за $10, дающий $60 доступа» — это не цена модели,
+  это <b>множитель</b>. Внутри пакета действует собственный прайс-лист, и итоговая цена зависит от того,
+  платите вы прайс или офф-пик, и от того, какая модель.
+</p>
+<div class="scroll">
+<table class="bundles">
+  <thead>
+    <tr>
+      <th>Вендор пакета</th><th>Модель</th><th>Условия</th>
+      <th class="sep">in</th><th>out</th><th>cache</th><th class="sep">смесь $/1M</th><th>1 запрос</th>
+      <th class="sep">× к списку</th><th>× к OpenRouter</th>
+    </tr>
+  </thead>
+  <tbody>
+    
+  <tr>
+    <td class="prov">Command Code</td>
+    <td class="model">Claude Opus 5.5</td>
+    <td class="plan">Pro · $20 → $110</td>
+    <td class="num">0.727</td>
+    <td class="num">3.636</td>
+    <td class="num">0.0364</td>
+    <td class="num sep">0.0613</td>
+    <td class="num strong">$0.00313</td>    
+    <td class="num sep good">×0.18</td>
+    <td class="num good">×0.18</td>
+  </tr>
+  <tr>
+    <td class="prov">Command Code</td>
+    <td class="model">Claude Sonnet 5.5</td>
+    <td class="plan">Pro · $20 → $110</td>
+    <td class="num">0.364</td>
+    <td class="num">1.818</td>
+    <td class="num">0.0182</td>
+    <td class="num sep">0.0307</td>
+    <td class="num strong">$0.00156</td>    
+    <td class="num sep good">×0.18</td>
+    <td class="num good">×0.18</td>
+  </tr>
+  <tr>
+    <td class="prov">Command Code</td>
+    <td class="model">GPT-6.2 Astra</td>
+    <td class="plan">Pro · $20 → $110</td>
+    <td class="num">1.455</td>
+    <td class="num">7.273</td>
+    <td class="num">0.0727</td>
+    <td class="num sep">0.1226</td>
+    <td class="num strong">$0.00625</td>    
+    <td class="num sep good">×0.18</td>
+    <td class="num good">×0.18</td>
+  </tr>
+  <tr>
+    <td class="prov">Command Code</td>
+    <td class="model">GPT-6.2 Sol</td>
+    <td class="plan">Pro · $20 → $110</td>
+    <td class="num">0.364</td>
+    <td class="num">1.818</td>
+    <td class="num">0.0182</td>
+    <td class="num sep">0.0307</td>
+    <td class="num strong">$0.00156</td>    
+    <td class="num sep good">×0.18</td>
+    <td class="num good">×0.18</td>
+  </tr>
+  <tr>
+    <td class="prov">Command Code</td>
+    <td class="model">Gemini 4 Neon</td>
+    <td class="plan">Pro · $20 → $110</td>
+    <td class="num">0.545</td>
+    <td class="num">2.727</td>
+    <td class="num">0.0273</td>
+    <td class="num sep">0.0460</td>
+    <td class="num strong">$0.00235</td>    
+    <td class="num sep good">×0.18</td>
+    <td class="num good">×0.18</td>
+  </tr>
+  <tr>
+    <td class="prov">Command Code</td>
+    <td class="model">Gemini 4 Hydrogen</td>
+    <td class="plan">Pro · $20 → $110</td>
+    <td class="num">0.273</td>
+    <td class="num">1.364</td>
+    <td class="num">0.0136</td>
+    <td class="num sep">0.0230</td>
+    <td class="num strong">$0.00117</td>    
+    <td class="num sep good">×0.18</td>
+    <td class="num good">×0.18</td>
+  </tr>
+  <tr>
+    <td class="prov">Command Code</td>
+    <td class="model">DeepSeek V4 Pro</td>
+    <td class="plan">GOAT · $10 → $100</td>
+    <td class="num">0.066</td>
+    <td class="num">0.198</td>
+    <td class="num">0.0022</td>
+    <td class="num sep">0.0040</td>
+    <td class="num strong">$0.00020</td>    
+    <td class="num sep good">×0.10</td>
+    <td class="num good">×0.02</td>
+  </tr>
+  <tr>
+    <td class="prov">Command Code</td>
+    <td class="model">DeepSeek V4.1 Flash</td>
+    <td class="plan">GOAT · $10 → $100</td>
+    <td class="num">0.015</td>
+    <td class="num">0.060</td>
+    <td class="num">0.0003</td>
+    <td class="num sep">0.0008</td>
+    <td class="num strong">$0.00004</td>    
+    <td class="num sep good">×0.10</td>
+    <td class="num good">×0.04</td>
+  </tr>
+  <tr>
+    <td class="prov">Command Code</td>
+    <td class="model">GLM-5.4</td>
+    <td class="plan">GOAT · $10 → $100</td>
+    <td class="num">0.140</td>
+    <td class="num">0.440</td>
+    <td class="num">0.0260</td>
+    <td class="num sep">0.0294</td>
+    <td class="num strong">$0.00150</td>    
+    <td class="num sep good">×0.10</td>
+    <td class="num good">×0.10</td>
+  </tr>
+  <tr>
+    <td class="prov">Z.ai GLM Coding Plan</td>
+    <td class="model">GLM-5.4</td>
+    <td class="plan">Lite · $18/мес · 10k кр./нед</td>
+    <td class="num">0.096</td>
+    <td class="num">0.332</td>
+    <td class="num">0.0228</td>
+    <td class="num sep">0.0252</td>
+    <td class="num strong">$0.00129</td>    
+    <td class="num sep good">×0.09</td>
+    <td class="num good">×0.09</td>
+  </tr>
+  <tr>
+    <td class="prov">Command Code</td>
+    <td class="model">GLM-5.3 Flash</td>
+    <td class="plan">GOAT · $10 → $100</td>
+    <td class="num">0.015</td>
+    <td class="num">0.050</td>
+    <td class="num">0.0030</td>
+    <td class="num sep">0.0034</td>
+    <td class="num strong">$0.00017</td>    
+    <td class="num sep good">×0.10</td>
+    <td class="num good">×0.10</td>
+  </tr>
+  <tr>
+    <td class="prov">Z.ai GLM Coding Plan</td>
+    <td class="model">GLM-5.3 Flash</td>
+    <td class="plan">Lite · $18/мес · 10k кр./нед</td>
+    <td class="num">0.024</td>
+    <td class="num">0.083</td>
+    <td class="num">0.0058</td>
+    <td class="num sep">0.0064</td>
+    <td class="num strong">$0.00033</td>    
+    <td class="num sep good">×0.19</td>
+    <td class="num good">×0.19</td>
+  </tr>
+  <tr>
+    <td class="prov">Command Code</td>
+    <td class="model">Kimi K3.1 Pro</td>
+    <td class="plan">GOAT · $10 → $100</td>
+    <td class="num">0.200</td>
+    <td class="num">1.000</td>
+    <td class="num">0.0200</td>
+    <td class="num sep">0.0267</td>
+    <td class="num strong">$0.00136</td>    
+    <td class="num sep good">×0.10</td>
+    <td class="num good">×0.12</td>
+  </tr>
+  <tr>
+    <td class="prov">Command Code</td>
+    <td class="model">Kimi K3</td>
+    <td class="plan">GOAT · $10 → $100</td>
+    <td class="num">0.300</td>
+    <td class="num">1.500</td>
+    <td class="num">0.0300</td>
+    <td class="num sep">0.0400</td>
+    <td class="num strong">$0.00204</td>    
+    <td class="num sep good">×0.10</td>
+    <td class="num good">×0.16</td>
+  </tr>
+  </tbody>
+</table>
+</div>
+
+<h3>Разбор двух пакетов</h3>
+<ul>
+  <li><b>Command Code GOAT ($10 → до $100 кредитов).</b> Множитель ×0.10 — это скидка 90% к прайсу.
+  Но «до $100» распределены по per-model allowance: $100 на DeepSeek V4.1 Flash, $100 на GLM-5.3 Flash,
+  $70 на Qwen 3.8 27B, дальше по убыванию. Премиальные модели (Claude, GPT, Gemini) в GOAT
+  не входят вообще — они только с Pro ($20 → до $110, множитель ×0.182). Реальная цена = прайс × 0.10
+  <b>пока вы внутри лимита на эту модель</b>; за лимитом — доп. кредиты по прайсу, то есть ×1.0.</li>
+  <li><b>GLM Coding Plan Lite ($18/мес).</b> Считается не в долларах, а в кредитах:
+  10 000 кредитов/неделю, GLM-5.4 input = 4.6 кредита на 10 000 токенов. Отсюда
+  <b>$0.191 / $0.664 / $0.046</b> за 1M (in/out/cache) по стандартному тарифу — против
+  $1.40 / $4.40 / $0.26 по API, то есть скидка 86%. Офф-пик режет ещё вдвое
+  (в таблице выше — уже офф-пик). Пик — будни 14:00–18:00 SGT, это всего 4 часа в день,
+  поэтому большинство реальных сессий попадает в офф-пик.
+  Ограничение: только 3 модели и только в официально поддерживаемых инструментах.</li>
+  <li><b>DeepSeek внутри Command Code.</b> Единственный вендор, у которого в пакете
+  <b>два прайса</b>: off-peak 17 часов в сутки и peak 7 часов (будни 01–04 и 06–10 UTC),
+  разница ровно ×2. Цена в таблице — off-peak; в пик умножайте на 2.
+  Пакет не отменяет пиковый тариф, он его масштабирует.</li>
+</ul>
+
+<div class="note g">
+  <b>Как сравнивать корректно.</b> Единица — «доллар за 1M токенов смеси 800/200/50k».
+  Пакет переводится в неё делением оплаты на объём доступа и умножением на прайс.
+  Подписка с кредитами (GLM, Qwen Token Plan, Xiaomi MiMo Token Plan, Alibaba Token Plan —
+  все они есть в блоке) переводится через множители на токен, а не через доллары:
+  у них цена кредита фиксирована, а «сколько это в долларах» зависит от модели.
+</div>
+
+<h2><span class="n">06</span>Итог: где дешевле на смешанной нагрузке</h2>
+<div class="scroll">
+<table>
+  <thead>
+    <tr><th>Позиция</th><th>Где</th><th class="sep">$/1M смеси</th><th>$ / 1 запрос</th><th>Ограничение</th></tr>
+  </thead>
+  <tbody>
+    
+    <tr>
+      <td class="prov">1</td>
+      <td class="model">DeepSeek V4.1 Flash — Command Code GOAT</td>
+      <td class="num sep good strong">0.0008</td>
+      <td class="num">$0.00004</td>
+      <td class="plan">GOAT · $10 → $100 · off-peak, в пик ×2</td>
+    </tr>
+    <tr>
+      <td class="prov">2</td>
+      <td class="model">DeepSeek V4.1 Flash — Command Code PRO</td>
+      <td class="num sep ">0.0014</td>
+      <td class="num">$0.00007</td>
+      <td class="plan">Pro · $20 → $110 · off-peak, в пик ×2</td>
+    </tr>
+    <tr>
+      <td class="prov">3</td>
+      <td class="model">GLM-5.3 Flash — Command Code GOAT</td>
+      <td class="num sep ">0.0034</td>
+      <td class="num">$0.00017</td>
+      <td class="plan">GOAT · $10 → $100</td>
+    </tr>
+    <tr>
+      <td class="prov">4</td>
+      <td class="model">DeepSeek V4 Pro — Command Code GOAT</td>
+      <td class="num sep ">0.0040</td>
+      <td class="num">$0.00020</td>
+      <td class="plan">GOAT · $10 → $100 · off-peak, в пик ×2</td>
+    </tr>
+    <tr>
+      <td class="prov">5</td>
+      <td class="model">GLM-5.3 Flash — Command Code PRO</td>
+      <td class="num sep ">0.0061</td>
+      <td class="num">$0.00031</td>
+      <td class="plan">Pro · $20 → $110</td>
+    </tr>
+    <tr>
+      <td class="prov">6</td>
+      <td class="model">GLM-5.3 Flash — GLM Coding Plan</td>
+      <td class="num sep ">0.0064</td>
+      <td class="num">$0.00033</td>
+      <td class="plan">Lite $18/мес · off-peak, в пик ×2</td>
+    </tr>
+    <tr>
+      <td class="prov">7</td>
+      <td class="model">DeepSeek V4 Pro — Command Code PRO</td>
+      <td class="num sep ">0.0072</td>
+      <td class="num">$0.00037</td>
+      <td class="plan">Pro · $20 → $110 · off-peak, в пик ×2</td>
+    </tr>
+    <tr>
+      <td class="prov">8</td>
+      <td class="model">DeepSeek V4.1 Flash — API</td>
+      <td class="num sep ">0.0076</td>
+      <td class="num">$0.00039</td>
+      <td class="plan">—</td>
+    </tr>
+    <tr>
+      <td class="prov">9</td>
+      <td class="model">DeepSeek V4.1 Flash — OpenRouter</td>
+      <td class="num sep ">0.0207</td>
+      <td class="num">$0.00105</td>
+      <td class="plan">дешёвый endpoint выборки</td>
+    </tr>
+    <tr>
+      <td class="prov">10</td>
+      <td class="model">Gemini 4 Hydrogen — Command Code PRO</td>
+      <td class="num sep ">0.0230</td>
+      <td class="num">$0.00117</td>
+      <td class="plan">Pro · $20 → $110</td>
+    </tr>
+    <tr>
+      <td class="prov">11</td>
+      <td class="model">GLM-5.4 — GLM Coding Plan</td>
+      <td class="num sep ">0.0252</td>
+      <td class="num">$0.00129</td>
+      <td class="plan">Lite $18/мес · off-peak, в пик ×2</td>
+    </tr>
+    <tr>
+      <td class="prov">12</td>
+      <td class="model">Kimi K3.1 Pro — Command Code GOAT</td>
+      <td class="num sep ">0.0267</td>
+      <td class="num">$0.00136</td>
+      <td class="plan">GOAT · $10 → $100</td>
+    </tr>
+    <tr>
+      <td class="prov">13</td>
+      <td class="model">GLM-5.4 — Command Code GOAT</td>
+      <td class="num sep ">0.0294</td>
+      <td class="num">$0.00150</td>
+      <td class="plan">GOAT · $10 → $100</td>
+    </tr>
+    <tr>
+      <td class="prov">14</td>
+      <td class="model">Claude Sonnet 5.5 — Command Code PRO</td>
+      <td class="num sep ">0.0307</td>
+      <td class="num">$0.00156</td>
+      <td class="plan">Pro · $20 → $110</td>
+    </tr>
+    <tr>
+      <td class="prov">15</td>
+      <td class="model">GPT-6.2 Sol — Command Code PRO</td>
+      <td class="num sep ">0.0307</td>
+      <td class="num">$0.00156</td>
+      <td class="plan">Pro · $20 → $110</td>
+    </tr>
+    <tr>
+      <td class="prov">16</td>
+      <td class="model">GLM-5.3 Flash — API</td>
+      <td class="num sep ">0.0337</td>
+      <td class="num">$0.00172</td>
+      <td class="plan">—</td>
+    </tr>
+    <tr>
+      <td class="prov">17</td>
+      <td class="model">GLM-5.3 Flash — OpenRouter</td>
+      <td class="num sep ">0.0337</td>
+      <td class="num">$0.00172</td>
+      <td class="plan">дешёвый endpoint выборки</td>
+    </tr>
+    <tr>
+      <td class="prov">18</td>
+      <td class="model">DeepSeek V4 Pro — API</td>
+      <td class="num sep ">0.0397</td>
+      <td class="num">$0.00202</td>
+      <td class="plan">—</td>
+    </tr>
+    <tr>
+      <td class="prov">19</td>
+      <td class="model">Kimi K3 — Command Code GOAT</td>
+      <td class="num sep ">0.0400</td>
+      <td class="num">$0.00204</td>
+      <td class="plan">GOAT · $10 → $100</td>
+    </tr>
+    <tr>
+      <td class="prov">20</td>
+      <td class="model">Gemini 4 Neon — Command Code PRO</td>
+      <td class="num sep ">0.0460</td>
+      <td class="num">$0.00235</td>
+      <td class="plan">Pro · $20 → $110</td>
+    </tr>
+    <tr>
+      <td class="prov">21</td>
+      <td class="model">Kimi K3.1 Pro — Command Code PRO</td>
+      <td class="num sep ">0.0485</td>
+      <td class="num">$0.00247</td>
+      <td class="plan">Pro · $20 → $110</td>
+    </tr>
+    <tr>
+      <td class="prov">22</td>
+      <td class="model">GLM-5.4 — Command Code PRO</td>
+      <td class="num sep ">0.0535</td>
+      <td class="num">$0.00273</td>
+      <td class="plan">Pro · $20 → $110</td>
+    </tr>
+    <tr>
+      <td class="prov">23</td>
+      <td class="model">Claude Opus 5.5 — Command Code PRO</td>
+      <td class="num sep ">0.0613</td>
+      <td class="num">$0.00313</td>
+      <td class="plan">Pro · $20 → $110</td>
+    </tr>
+    <tr>
+      <td class="prov">24</td>
+      <td class="model">Kimi K3 — Command Code PRO</td>
+      <td class="num sep ">0.0727</td>
+      <td class="num">$0.00371</td>
+      <td class="plan">Pro · $20 → $110</td>
+    </tr>
+    <tr>
+      <td class="prov">25</td>
+      <td class="model">GPT-6.2 Astra — Command Code PRO</td>
+      <td class="num sep ">0.1226</td>
+      <td class="num">$0.00625</td>
+      <td class="plan">Pro · $20 → $110</td>
+    </tr>
+    <tr>
+      <td class="prov">26</td>
+      <td class="model">Gemini 4 Hydrogen — API</td>
+      <td class="num sep ">0.1265</td>
+      <td class="num">$0.00645</td>
+      <td class="plan">—</td>
+    </tr>
+    <tr>
+      <td class="prov">27</td>
+      <td class="model">Gemini 4 Hydrogen — OpenRouter</td>
+      <td class="num sep ">0.1265</td>
+      <td class="num">$0.00645</td>
+      <td class="plan">дешёвый endpoint выборки</td>
+    </tr>
+    <tr>
+      <td class="prov">28</td>
+      <td class="model">Claude Sonnet 5.5 — API</td>
+      <td class="num sep ">0.1686</td>
+      <td class="num">$0.00860</td>
+      <td class="plan">—</td>
+    </tr>
+    <tr>
+      <td class="prov">29</td>
+      <td class="model">Claude Sonnet 5.5 — OpenRouter</td>
+      <td class="num sep ">0.1686</td>
+      <td class="num">$0.00860</td>
+      <td class="plan">дешёвый endpoint выборки</td>
+    </tr>
+    <tr>
+      <td class="prov">30</td>
+      <td class="model">GPT-6.2 Sol — API</td>
+      <td class="num sep ">0.1686</td>
+      <td class="num">$0.00860</td>
+      <td class="plan">—</td>
+    </tr>
+    <tr>
+      <td class="prov">31</td>
+      <td class="model">GPT-6.2 Sol — OpenRouter</td>
+      <td class="num sep ">0.1686</td>
+      <td class="num">$0.00860</td>
+      <td class="plan">дешёвый endpoint выборки</td>
+    </tr>
+    <tr>
+      <td class="prov">32</td>
+      <td class="model">Kimi K3.1 Pro — OpenRouter</td>
+      <td class="num sep ">0.2149</td>
+      <td class="num">$0.01096</td>
+      <td class="plan">дешёвый endpoint выборки</td>
+    </tr>
+    <tr>
+      <td class="prov">33</td>
+      <td class="model">DeepSeek V4 Pro — OpenRouter</td>
+      <td class="num sep ">0.2159</td>
+      <td class="num">$0.01101</td>
+      <td class="plan">дешёвый endpoint выборки</td>
+    </tr>
+    <tr>
+      <td class="prov">34</td>
+      <td class="model">Kimi K3 — OpenRouter</td>
+      <td class="num sep ">0.2442</td>
+      <td class="num">$0.01245</td>
+      <td class="plan">дешёвый endpoint выборки</td>
+    </tr>
+    <tr>
+      <td class="prov">35</td>
+      <td class="model">Gemini 4 Neon — API</td>
+      <td class="num sep ">0.2529</td>
+      <td class="num">$0.01290</td>
+      <td class="plan">—</td>
+    </tr>
+    <tr>
+      <td class="prov">36</td>
+      <td class="model">Gemini 4 Neon — OpenRouter</td>
+      <td class="num sep ">0.2529</td>
+      <td class="num">$0.01290</td>
+      <td class="plan">дешёвый endpoint выборки</td>
+    </tr>
+    <tr>
+      <td class="prov">37</td>
+      <td class="model">Kimi K3.1 Pro — API</td>
+      <td class="num sep ">0.2667</td>
+      <td class="num">$0.01360</td>
+      <td class="plan">—</td>
+    </tr>
+    <tr>
+      <td class="prov">38</td>
+      <td class="model">GLM-5.4 — API</td>
+      <td class="num sep ">0.2941</td>
+      <td class="num">$0.01500</td>
+      <td class="plan">—</td>
+    </tr>
+    <tr>
+      <td class="prov">39</td>
+      <td class="model">GLM-5.4 — OpenRouter</td>
+      <td class="num sep ">0.2941</td>
+      <td class="num">$0.01500</td>
+      <td class="plan">дешёвый endpoint выборки</td>
+    </tr>
+    <tr>
+      <td class="prov">40</td>
+      <td class="model">Claude Opus 5.5 — API</td>
+      <td class="num sep ">0.3373</td>
+      <td class="num">$0.01720</td>
+      <td class="plan">—</td>
+    </tr>
+    <tr>
+      <td class="prov">41</td>
+      <td class="model">Claude Opus 5.5 — OpenRouter</td>
+      <td class="num sep ">0.3373</td>
+      <td class="num">$0.01720</td>
+      <td class="plan">дешёвый endpoint выборки</td>
+    </tr>
+    <tr>
+      <td class="prov">42</td>
+      <td class="model">Kimi K3 — API</td>
+      <td class="num sep ">0.4000</td>
+      <td class="num">$0.02040</td>
+      <td class="plan">—</td>
+    </tr>
+    <tr>
+      <td class="prov">43</td>
+      <td class="model">GPT-6.2 Astra — API</td>
+      <td class="num sep ">0.6745</td>
+      <td class="num">$0.03440</td>
+      <td class="plan">—</td>
+    </tr>
+    <tr>
+      <td class="prov">44</td>
+      <td class="model">GPT-6.2 Astra — OpenRouter</td>
+      <td class="num sep ">0.6745</td>
+      <td class="num">$0.03440</td>
+      <td class="plan">дешёвый endpoint выборки</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+
+<div class="note w">
+  <b>Чего в этой таблице нет и почему.</b> Во-первых, rate limit: у GLM Coding Plan Lite это
+  2 000 кредитов за 5 часов — длинная агентская сессия упирается в потолок задолго до конца месяца,
+  и тогда эффективная цена становится ценой ожидания. Во-вторых, качество: Kimi K3 за $0.145 на Relace
+  и за $3.00 у Moonshot — одна архитектура, но не одни веса. В-третьих, кэш-хит: расчёт предполагает
+  98% попадания в кэш; при холодном контексте картина меняется в пользу дешёвого input
+  (DeepSeek V4.1 Flash выигрывает у всех). В-четвёртых, «до $100» у Command Code — это потолок
+  по per-model allowance, а не гарантированный объём: превысили — платите по прайсу.
+</div>
+
+<h2><span class="n">07</span>Методика и источники</h2>
+<ul>
+  <li><b>Список провайдеров:</b> OmniRoute <code>/dashboard/providers</code>, блок «Поставщики ключей API», срез 2026-12-02.</li>
+  <li><b>Прайсы вендоров:</b> commandcode.ai/pricing и /docs/resources/pricing-limits; docs.z.ai/devpack/overview; z.ai/subscribe.</li>
+  <li><b>OpenRouter:</b> <code>GET /api/v1/models</code> (465 моделей) и <code>/models/{id}/endpoints</code> для диапазонов.</li>
+  <li><b>Внутренние квоты OmniRoute:</b> <code>/api/pricing</code> — кэш прайсов ноды, использован для сверки.</li>
+  <li><b>Смесь запроса:</b> 800 in + 200 out + 50 000 cache read. Взята из методики Command Code
+  (их оценка «типового запроса»: 700–1 000 in, 125–200 out, 42K–56K cache read).</li>
+</ul>
+
+<footer>
+  ORR · tariff matrix · срез 2026-12-02 · все цены USD за 1M токенов ·
+  источник моделей OpenRouter: 465 записей, из них 12 в матрице
+</footer>
+
+</div>
+</body>
+</html>

@@ -104,7 +104,7 @@ safe retry / stop condition) зашиты в тела команд по скил
 
 ## DSH AgentTeams для OpenRussiaRouter и OmniRoute
 
-[AgenTeams](AgenTeams/README.md) содержит профиль `orr-team`, инструкции капитана и девять ролей.
+[AgenTeams](AgenTeams/README.md) содержит профиль `orr-team`, инструкции капитана и десять ролей.
 Команда запускается из корня OpenRussiaRouter, репозитория сайта. Роли `omniroute-sync` и
 `omniroute-deploy` ведут релиз форка. `omniroute-node` настраивает и проверяет комбо на ноде,
 `orr-site` публикует это комбо в каталоге сайта и проверяет публичный API. `orr-site-dev` развивает
@@ -470,6 +470,8 @@ OpenAI-совместимый LLM-шлюз с $-биллингом: .NET 8 ми�
    `(api_key_id, node_id, router_key_id)` — в `control.integration_key_sync`.
 
 ## Telegram-бот (`tg_bot/`)
+
+Код служебного бота ведёт [`orr-tg-bot-dev`](AgenTeams/orr-tg-bot-dev.md) с приёмкой `orr-qa` и актуализацией документации через `orr-docs`.
 
 По решению владельца production-исходники отдельного бота включены в этот репозиторий.
 TypeScript/Node.js 24/Fastify, отдельный Compose-проект `rawrter-tg-bot`, не .NET-библиотека.

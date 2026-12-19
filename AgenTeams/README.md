@@ -10,9 +10,12 @@
 | [`orr-site-dev`](orr-site-dev.md) | Разработка сайта и связанных сервисов в репозитории OpenRussiaRouter |
 | [`orr-qa`](orr-qa.md) | Независимая приёмка, регрессионные тесты и локальные исправления в пределах доработки |
 | [`orr-docs`](orr-docs.md) | Обновление действующей внутренней документации по проверенному коду |
+| [`orr-tg-bot-dev`](orr-tg-bot-dev.md) | Разработка служебного бота оповещений и ежедневных сводок Rawrter |
 | [`orr-telegram`](orr-telegram.md) | Черновики новостей для Telegram-канала Rawrter и публикация после утверждения владельцем |
 
 [Капитан](captain.md) — текущая сессия DSH. Сайт OpenRussiaRouter находится в этом репозитории, ноды работают на OmniRoute. При добавлении модели капитан сначала получает проверенное комбо с ноды, затем поручает настройку сайта. Для выкладки нового образа он передаёт опубликованные `release_ref` и `commit_sha`.
+
+Все роли профиля `orr-team` закреплены за провайдером `deepseek-official` (Rawrter, `https://api.rawrter.com/v1`), моделью `deepseek-v4.1-flash` и `reasoning_effort: high`. Маршрут задан у каждой роли в [orr-team.profile.yml](orr-team.profile.yml) и в записи профиля активного DSH, поэтому новые агенты и новые запуски команды получают его автоматически.
 
 Задача разработки сайта идёт по цепочке `orr-site-dev → orr-qa → orr-docs`. AgentTeams передаёт результаты между зависимыми задачами. Редактор обновляет действующие разделы по итоговой версии, которую принял тестировщик.
 
@@ -32,6 +35,7 @@
 /agent-teams --profile orr-team Доработай <функцию сайта>, проверь её и обнови внутреннюю документацию
 /agent-teams --profile orr-team Выложи сайт OpenRussiaRouter по CLAUDE.md и проверь его работу после выкладки
 /agent-teams --profile orr-team Подготовь черновик поста для Telegram-канала Rawrter о <новость или изменение>
+/agent-teams --profile orr-team Доработай <уведомление или ежедневную сводку> служебного Telegram-бота Rawrter
 ```
 
 Если для сайта или ноды нужен ещё не выданный доступ, агент запрашивает его у капитана. Владелец выдаёт доступ капитану вне DSH, а капитан сообщает агенту способ подключения, например готовую браузерную сессию или SSH-алиас `omniroute-deploy` для выкладки.
@@ -44,7 +48,7 @@
 
 ## Подключение профиля на другой машине
 
-Включи плагин `@nanmicoder/dsh-agent-teams`. Вставь содержимое [orr-team.profile.yml](orr-team.profile.yml) в секцию `config.profiles` существующей записи `id: agent-teams` файла `cordis.patch.yml` активного профиля DSH. В той же записи задай `config.maxMembers` не меньше `9`. Для Desktop на Windows файл обычно находится в `%USERPROFILE%\.dsh\profiles\desktop`. При изменении YAML обнови эту запись. Каждая роль читает своё описание из текущего репозитория. [Документация AgentTeams](https://github.com/NanmiCoder/dsh-agent-teams/blob/main/docs/usage.md)
+Включи плагин `@nanmicoder/dsh-agent-teams`. Вставь содержимое [orr-team.profile.yml](orr-team.profile.yml) в секцию `config.profiles` существующей записи `id: agent-teams` файла `cordis.patch.yml` активного профиля DSH. В той же записи задай `config.maxMembers` не меньше `10`. Для Desktop на Windows файл обычно находится в `%USERPROFILE%\.dsh\profiles\desktop`. При изменении YAML обнови эту запись. Каждая роль читает своё описание из текущего репозитория. [Документация AgentTeams](https://github.com/NanmiCoder/dsh-agent-teams/blob/main/docs/usage.md)
 
 В тот же `cordis.patch.yml` добавь запись обработчика. В поле `name` подставь `file:` URL файла [AgenTeams/compact-after-report.mjs](compact-after-report.mjs) из своего клона. Перезапусти DSH, чтобы загрузить профиль и обработчик. Обработчик срабатывает на любой отчёт участника команды капитану, начинающийся с «Отчёт:», и не объявляет `inject`: сервис сжатия ищется при срабатывании через `agent.ctx.get('compaction')`, `ctx.get('compaction')` и для изолированного preset — через `ctx.get('agentPresets').serviceFor(agent, 'compaction')`. Так он остается активным, а не висит в `pending`. Запись в профиле сохраняется для следующих запусков команды.
 

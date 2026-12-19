@@ -379,3 +379,46 @@
 - [Скилл `glebis/claude-skills/telegram-post`](https://github.com/glebis/claude-skills/blob/main/telegram-post/SKILL.md) можно использовать как пример хранения черновиков и предпросмотра. Готовый процесс зависит от Telethon, пользовательской сессии, отдельного скрипта и структуры каталогов автора.
 - Для последующей автоматизации предложен отдельный бот с правом публикации в канале через [Telegram Bot API](https://core.telegram.org/bots/api#sendmessage). Штатный `tg_bot` обслуживает служебные уведомления. На первом этапе владелец публикует согласованные черновики вручную.
 - Обзор проведён по исходникам и документации. Скиллы и бота не устанавливали, публикаций и расходов не было, метрики не замерялись.
+
+## 2026-12-19 — Скилл для текстовых постов и статичных карточек Telegram
+
+- Владелец подтвердил, что для канала нужен готовый текст или статичная картинка с текстом. Видео, анимация и голос вне задачи.
+- В репозиторий добавлен [rawrter-telegram-editor](../.agents/skills/rawrter-telegram-editor/SKILL.md). По умолчанию он готовит текст. Для карточки использует локальный рендер PNG 1080 × 1080 с кириллицей, заголовком и необязательным пояснением. `content-engine` и `brand-voice` остаются вспомогательными, Popost для этого не требуется.
+- Проверены PNG с одним заголовком и с пояснением, читаемость при ширине 360 px и отказ на слишком длинном тексте. Проверка проводилась на тестовом тексте, публикаций и расходов не было, метрики не замерялись.
+
+## 2026-12-19 — Роль редактора Telegram в orr-team
+
+- Добавлен `orr-telegram` с навыком `rawrter-telegram-editor`. Капитан показывает владельцу готовый текст или статичную карточку с подписью, как предусмотрено форматом канала.
+- Редактор может публиковать в канале после отдельного явного утверждения владельцем конкретной версии и времени выхода. Доступ выдаёт владелец. До утверждения задача ограничивается подготовкой и согласованием.
+- На этом этапе настроена роль. Доступ к каналу не запрашивали, посты не отправляли и не планировали, расходов и метрик нет.
+
+---
+
+## 2026-12-19 — Публикация Gemini 4 Carbon/Neon/Hydrogen и вывод Gemini 3.8 Flash
+
+### Что сделано
+- На проде rawrter.com (`/opt/orr/app`, PostgreSQL `openrussiarouter`, `billing.model_prices`) опубликованы три модели Gemini 4 как флагманские: `gemini-4-carbon`, `gemini-4-neon`, `gemini-4-hydrogen`. Публичные ID совпадают с `router_model_id` и alias комбо на ноде OmniRoute 31.76.49.2 (задача t1). Carbon и Neon созданы, Hydrogen обновлена в существующей строке (без дубля).
+- Collector на проде уже видел комбо (снимок от 2026-12-19 16:06 UTC): у всех трёх `modelType=combo`, `supportsReasoning=true`, `reasoningEfforts=["low","medium","high"]`, `comboReasoningMembers` — цели `antigravity/gemini-4-{carbon,neon,hydrogen}-medium` с тем же списком.
+- В Billing для всех трёх: `supports_reasoning=true`, `allowed_reasoning_efforts=low,medium,high`, `default_reasoning_effort=medium`, `reasoning_efforts_overridden=false`; `enabled=true`, `is_flagship=true`; тип `text`, провайдер `google`, контекст 1 048 576, модальности text→text. Priority: Carbon 100, Neon 98, Hydrogen 95 (существующий Hydrogen сохранён). Флаг `is_flagship` у остальных провайдеров не менялся.
+- Цены за 1M токенов (USD): наши = 75% от OpenRouter reference (скидка 25%, согласовано владельцем в t2).
+
+  | Модель | Наши Input / Output / Cache | OpenRouter reference |
+  |---|---|---|
+  | Gemini 4 Carbon | 3.00 / 15.00 / 0.15 | 4.00 / 20.00 / 0.20 |
+  | Gemini 4 Neon | 2.25 / 11.25 / 0.1125 | 3.00 / 15.00 / 0.15 |
+  | Gemini 4 Hydrogen | 1.125 / 5.625 / 0.05625 | 1.50 / 7.50 / 0.075 |
+
+  Reference-значения записаны в отдельные поля `openrouter_*_per_million_amount`. На витрине главной цены показываются точно (`$3/$15/$0.15`, `$2.25/$11.25/$0.1125`, `$1.125/$5.625/$0.05625`) с меткой −25%; в HTML карточек детали цены округляются до центов (`$0.11`, `$1.13`, `$0.06`), при этом в Billing значения точные.
+- Gemini 3.8 Flash выведен из каталога: все четыре строки `gemini-3.8-flash`, `gemini-3.8-flash-low`, `gemini-3.8-flash-medium`, `gemini-3.8-flash-tiered` переведены в `enabled=false`, с `gemini-3.8-flash` снят `is_flagship`; строки не удалялись. В `/v1/models`, `/ru/models`, `/en/models`, на главной ru/en, на `/providers/google` и в `sitemap.xml` эти ID отсутствуют. POST `/v1/chat/completions` с обычным тестовым ключом возвращает HTTP 400 `model_unavailable` для всех четырёх ID. Остальные модели, включая `gemini-4-hydrogen-sonar`, не тронуты.
+
+### Проверки
+- `GET /v1/models`: HTTP 200, 25 моделей; три новых ID присутствуют, `gemini-3.8-flash*` отсутствуют; у всех трёх `supported_efforts=["low","medium","high"]`, `default_effort="medium"`.
+- Публичные страницы `/ru/models`, `/en/models` и карточки `/ru|en/models/google/gemini-4-{carbon,neon,hydrogen}` — HTTP 200, описания и цены отображаются; главная ru/en показывает три модели во флагманской витрине, Gemini 3.8 Flash нет.
+- 12 запросов `POST /v1/chat/completions` (3 модели × без параметра/low/medium/high) в 16:13 UTC: все HTTP 200, осмысленный ответ «Столица Франции — Париж.». По `call_logs` ноды OmniRoute за 16:12:57–16:13:49 UTC: запрос без `reasoning_effort` и с `medium` ушли как `medium`, `low` — как `low`, `high` — как `high`; модели-цели `antigravity/gemini-4-*-medium`.
+- Использован существующий активный обычный тестовый ключ `test-key-01` из кабинета администратора (без лимитов); временный ключ не выпускался, ключи и токены в память не записаны.
+
+### Блокер (на 2026-12-19)
+- Прямые URL карточек `/ru/models/google/gemini-3.8-flash`, `-low`, `-medium`, `-tiered` всё ещё отдают HTTP 200 с полной карточкой, canonical и ценами. Причина в WebApp: `ModelDetailsModel.ResolveModelAsync` сначала вызывает `BillingProvider.GetModelAsync(slug)`, а Billing `GetModel` возвращает и выключенные модели; проверки `Enabled` нет. Списки `/models` и публичный API при этом фильтруют выключенные корректно. Лечится только правкой кода (проверять `Enabled`/использовать публичный фильтр) и выкладкой; удалять строки истории нельзя. До исправления Gemini 3.8 Flash нельзя считать невидимым клиентам.
+  - Источники: [ModelDetails.cshtml.cs](../src/OpenRussiaRouter.WebApp/Pages/ModelDetails.cshtml.cs#L187-L219), [BillingCatalogProvider.cs](../src/OpenRussiaRouter.WebApp/Services/Billing/BillingCatalogProvider.cs#L77-L113).
+- Источники цен: решение владельца в t2 (наши = 75% reference), значения OpenRouter reference — из задания и [каталога OpenRouter API](https://openrouter.ai/docs/api/api-reference/models/list-all-models-and-their-properties). Комбо и уровни reasoning — отчёт t1 по ноде OmniRoute 31.76.49.2.
+

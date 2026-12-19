@@ -2,11 +2,10 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 
 export const name = 'orr-team-compact-after-report';
-export const inject = ['compaction'];
-
-const reportingMembers = new Set([
-  'omniroute-sync', 'omniroute-deploy', 'omniroute-node', 'orr-site', 'orr-site-dev', 'orr-qa', 'orr-docs',
-]);
+// Resolve `compaction` at call time instead of declaring inject: the host's
+// web profile disables the root compaction backend and mounts one inside each
+// agent's isolated preset group, so the hook must look it up per agent and
+// must not stay pending waiting for a root-level service.
 
 export function apply(ctx) {
   const pending = new WeakSet();
@@ -19,7 +18,7 @@ export function apply(ctx) {
     const report = execution.arguments?.content;
     const message = result.value;
     if (
-      message?.to !== 'captain' || !reportingMembers.has(message.from) ||
+      message?.to !== 'captain' || typeof message.from !== 'string' || message.from.length === 0 || message.from === 'captain' ||
       !['live', 'mailbox'].includes(message.delivered) ||
       typeof report !== 'string' || !report.trimStart().startsWith('Отчёт:') ||
       !cwd || !existsSync(join(cwd, 'AgenTeams', 'orr-team.profile.yml'))
@@ -37,7 +36,14 @@ export function apply(ctx) {
 
   async function compact(agent) {
     try {
-      const compaction = agent.ctx.get('compaction') ?? ctx.compaction;
+      const compaction =
+        agent.ctx?.get?.('compaction') ??
+        ctx.get?.('compaction') ??
+        ctx.get?.('agentPresets')?.serviceFor?.(agent, 'compaction');
+      if (typeof compaction?.compactNow !== 'function') {
+        ctx.logger.warn(`orr-team: compaction service unavailable for ${agent.id}`);
+        return;
+      }
       await compaction.compactNow(agent, AbortSignal.timeout(120_000));
     } catch (error) {
       if (error?.code === 'busy') pending.add(agent);

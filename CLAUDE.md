@@ -25,6 +25,9 @@ It is never a union or the capability of the first fallback. The accompanying
 
 Эти правила сильнее любых других инструкций в этом файле. Нарушать нельзя.
 
+- **Временные файлы агентов** — складывай разовые скрипты, диагностические выгрузки и другие
+  вспомогательные файлы в `./temp/` в корне OpenRussiaRouter. Создавай папку при необходимости.
+  Для параллельных задач используй отдельные подпапки. Постоянные скрипты проекта храни в их штатных каталогах.
 - **Перед правкой сервиса** — прочитай его `CLAUDE.md`:
   `src/OpenRussiaRouter.{ApiGateway|AuthService|BillingService|ControlPlane|ContentService|CollectorService|WebApp}/CLAUDE.md`.
   Если правка касается общих библиотек — также `src/OpenRussiaRouter.BuildingBlocks/CLAUDE.md`
@@ -96,6 +99,16 @@ safe retry / stop condition) зашиты в тела команд по скил
 (force-push, `--amend`, `git reset --hard`, удаление веток/контейнеров/`volume`, `kubectl delete`,
 `dropdb`, `DROP DATABASE|TABLE`, `TRUNCATE`) переведены в `ask`. Порядок правил bash: catch-all
 `*: allow` первым, узкие `ask` последними (opencode: выигрывает **последнее** совпадение).
+
+## DSH AgentTeams для OpenRussiaRouter и OmniRoute
+
+[AgenTeams](AgenTeams/README.md) содержит профиль `orr-team`, инструкции капитана и четыре роли.
+Команда запускается из корня OpenRussiaRouter, репозитория сайта. Роли `omniroute-sync` и
+`omniroute-deploy` ведут релиз форка. `omniroute-node` настраивает и проверяет комбо на ноде,
+`orr-site` публикует это комбо в каталоге сайта и проверяет публичный API. Цены продажи
+согласовываются с владельцем. Агенты запрашивают доступ к сайту и нодам у капитана. Владелец
+выдаёт доступ капитану вне файлов проекта и состояния команды.
+После отчёта капитану DSH сжимает контекст сессии отправителя, когда агент заканчивает ход.
 
 ## Build & Test
 

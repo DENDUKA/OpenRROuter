@@ -70,3 +70,9 @@ Thumbs.db
 
 # Артефакт DSH desktop, случайно оказавшийся в рабочем дереве ORR
 /package.json
+
+# Локальное состояние DSH AgentTeams
+/.agent-teams/
+
+# Разовые скрипты и временные рабочие файлы агентов
+/temp/

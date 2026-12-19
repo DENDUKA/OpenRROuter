@@ -195,10 +195,12 @@ public class ModelDetailsModel : CatalogPageModelBase
         try
         {
             // Fast path: most public ids are exactly the slug ("claude-opus-4-8").
+            // GetModelAsync returns disabled models too (unlike ListPublicModelsAsync), so a disabled
+            // row must be rejected here — otherwise it stays publicly addressable by direct URL.
             var direct = await _billingClient.GetModelAsync(slug, ct);
             if (direct is not null)
             {
-                return direct;
+                return direct.Enabled ? direct : null;
             }
 
             // Prefixed ids ("ORR/Gemini-3.1-Pro") or upstream ids ("deepseek/deepseek-v4-flash")

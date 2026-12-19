@@ -68,6 +68,29 @@ public sealed class ModelDetailsPageTests
         response.StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 
+    [Theory]
+    // Канонический URL выключенной модели.
+    [InlineData("/ru/models/google/gemini-3.8-flash")]
+    [InlineData("/en/models/google/gemini-3.8-flash")]
+    // Legacy-форма (префикс id в сегменте провайдера) не должна ни отдавать 200, ни редиректить.
+    [InlineData("/ru/models/ORR/gemini-3.8-flash")]
+    // Отображаемое имя провайдера в сегменте (legacy-форма).
+    [InlineData("/ru/models/Google/gemini-3.8-flash")]
+    // Полный id в слаге (percent-encoded слэш, legacy-форма).
+    [InlineData("/en/models/google/google%2Fgemini-3.8-flash")]
+    // Чужой провайдер в сегменте.
+    [InlineData("/ru/models/openai/gemini-3.8-flash")]
+    public async Task Get_DisabledModel_Returns404(string url)
+    {
+        using var factory = CreateFactory();
+        using var client = CreateClient(factory);
+
+        using var response = await client.GetAsync(url);
+
+        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        response.Headers.Location.Should().BeNull();
+    }
+
     private static HttpClient CreateClient(WebApplicationFactory<Program> factory) =>
         factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
 
@@ -106,6 +129,13 @@ public sealed class ModelDetailsPageTests
             ("deepseek-v4-flash", "DeepSeek V4 Flash", "DeepSeek", "deepseek", "deepseek/deepseek-v4-flash"),
         ];
 
+        // Выключенная модель: GetModelAsync её отдаёт (как настоящий Billing), а публичный
+        // ListPublicModelsAsync — нет.
+        private static readonly (string Id, string DisplayName, string Provider, string ProviderId, string UpstreamId)[] DisabledCatalog =
+        [
+            ("gemini-3.8-flash", "Gemini 3.8 Flash", "Google", "google", "google/gemini-3.8-flash"),
+        ];
+
         public override AsyncUnaryCall<BillingProto.ListPublicModelsResponse> ListPublicModelsAsync(
             BillingProto.ListPublicModelsRequest request,
             Metadata? headers = null,
@@ -138,7 +168,7 @@ public sealed class ModelDetailsPageTests
             CancellationToken cancellationToken = default)
         {
             var response = new BillingProto.GetModelResponse();
-            foreach (var (id, displayName, provider, providerId, upstreamId) in Catalog)
+            foreach (var (id, displayName, provider, providerId, upstreamId) in Catalog.Concat(DisabledCatalog))
             {
                 if (!string.Equals(id, request.ModelId, StringComparison.Ordinal))
                 {
@@ -153,6 +183,7 @@ public sealed class ModelDetailsPageTests
                     UpstreamModelId = upstreamId,
                     Provider = provider,
                     ProviderId = providerId,
+                    Enabled = Catalog.Any(m => string.Equals(m.Id, id, StringComparison.Ordinal)),
                 };
                 break;
             }

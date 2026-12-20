@@ -13,8 +13,71 @@ import { sanitizeError, type SafeLogger } from './safelog.js';
 
 export type SendOutcome = 'sent' | 'failed' | 'unknown';
 
+export interface TelegramInlineKeyboardButton {
+  text: string;
+  callback_data: string;
+}
+
+export interface TelegramInlineKeyboardMarkup {
+  inline_keyboard: TelegramInlineKeyboardButton[][];
+}
+
+export interface SendMessageOptions {
+  replyMarkup?: TelegramInlineKeyboardMarkup;
+}
+
+export interface TelegramCommand {
+  command: string;
+  description: string;
+}
+
+export interface TelegramChat {
+  id: number | string;
+  type?: string;
+}
+
+export interface TelegramUser {
+  id: number;
+  is_bot?: boolean;
+  username?: string;
+}
+
+export interface TelegramMessage {
+  message_id: number;
+  from?: TelegramUser;
+  chat: TelegramChat;
+  date?: number;
+  text?: string;
+}
+
+export interface TelegramCallbackQuery {
+  id: string;
+  from?: TelegramUser;
+  message?: TelegramMessage;
+  chat_instance?: string;
+  data?: string;
+}
+
+export interface TelegramUpdate {
+  update_id: number;
+  message?: TelegramMessage;
+  callback_query?: TelegramCallbackQuery;
+}
+
+export type GetUpdatesResult =
+  | { ok: true; updates: TelegramUpdate[] }
+  | {
+      ok: false;
+      reason: 'timeout' | 'connect' | 'network' | 'http' | 'invalid';
+      status?: number;
+      retryAfterMs?: number;
+    };
+
 export interface TelegramTransport {
-  sendMessage(text: string): Promise<SendOutcome>;
+  sendMessage(text: string, options?: SendMessageOptions): Promise<SendOutcome>;
+  answerCallbackQuery(callbackQueryId: string, text?: string): Promise<boolean>;
+  setMyCommands(commands: TelegramCommand[]): Promise<boolean>;
+  getUpdates(offset: number | null, timeoutSeconds: number): Promise<GetUpdatesResult>;
 }
 
 export interface TelegramTransportDeps {
@@ -94,9 +157,18 @@ export function createTelegramTransport(options: TelegramOptions, deps: Telegram
   const maxAttempts = deps.maxAttempts ?? DEFAULT_MAX_ATTEMPTS;
   const maxRetryAfterMs = deps.maxRetryAfterMs ?? DEFAULT_MAX_RETRY_AFTER_MS;
 
-  async function sendMessage(text: string): Promise<SendOutcome> {
-    const url = `${options.apiBaseUrl ?? 'https://api.telegram.org'}/bot${options.botToken}/sendMessage`;
+  const apiBase = options.apiBaseUrl ?? 'https://api.telegram.org';
+
+  async function sendMessage(text: string, sendOptions?: SendMessageOptions): Promise<SendOutcome> {
+    const url = `${apiBase}/bot${options.botToken}/sendMessage`;
+    const payload: Record<string, unknown> = {
+      chat_id: activeChatId,
+      text,
+      link_preview_options: { is_disabled: true },
+    };
+    if (sendOptions?.replyMarkup) payload.reply_markup = sendOptions.replyMarkup;
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      payload.chat_id = activeChatId;
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), requestTimeoutMs);
       let res: Response;
@@ -104,11 +176,7 @@ export function createTelegramTransport(options: TelegramOptions, deps: Telegram
         res = await fetchFn(url, {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({
-            chat_id: activeChatId,
-            text,
-            link_preview_options: { is_disabled: true },
-          }),
+          body: JSON.stringify(payload),
           signal: controller.signal,
         });
       } catch (err) {
@@ -187,5 +255,99 @@ export function createTelegramTransport(options: TelegramOptions, deps: Telegram
     return 'failed';
   }
 
-  return { sendMessage };
+  async function answerCallbackQuery(callbackQueryId: string, text?: string): Promise<boolean> {
+    const url = `${apiBase}/bot${options.botToken}/answerCallbackQuery`;
+    const payload: Record<string, unknown> = { callback_query_id: callbackQueryId };
+    if (text) payload.text = text.slice(0, 200);
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), requestTimeoutMs);
+    try {
+      const res = await fetchFn(url, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(payload),
+        signal: controller.signal,
+      });
+      clearTimeout(timer);
+      if (res.ok) return true;
+      logger?.warn('telegram_answer_callback_failed', { status: res.status });
+      return false;
+    } catch (err) {
+      clearTimeout(timer);
+      logger?.warn('telegram_answer_callback_error', { reason: sanitizeError(err, options.botToken) });
+      return false;
+    }
+  }
+
+  async function setMyCommands(commands: TelegramCommand[]): Promise<boolean> {
+    const url = `${apiBase}/bot${options.botToken}/setMyCommands`;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), requestTimeoutMs);
+    try {
+      const res = await fetchFn(url, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ commands }),
+        signal: controller.signal,
+      });
+      clearTimeout(timer);
+      if (res.ok) return true;
+      logger?.warn('telegram_set_my_commands_failed', { status: res.status });
+      return false;
+    } catch (err) {
+      clearTimeout(timer);
+      logger?.warn('telegram_set_my_commands_error', { reason: sanitizeError(err, options.botToken) });
+      return false;
+    }
+  }
+
+  async function getUpdates(offset: number | null, timeoutSeconds: number): Promise<GetUpdatesResult> {
+    const url = `${apiBase}/bot${options.botToken}/getUpdates`;
+    const pollRequestTimeoutMs = Math.max(requestTimeoutMs, timeoutSeconds * 1000 + 10_000);
+    const payload: Record<string, unknown> = {
+      timeout: timeoutSeconds,
+      allowed_updates: ['message', 'callback_query'],
+    };
+    if (offset !== null) payload.offset = offset;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), pollRequestTimeoutMs);
+    let res: Response;
+    try {
+      res = await fetchFn(url, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(payload),
+        signal: controller.signal,
+      });
+    } catch (err) {
+      clearTimeout(timer);
+      const reason = controller.signal.aborted ? 'timeout' : isConnectError(err) ? 'connect' : 'network';
+      return { ok: false, reason };
+    }
+    clearTimeout(timer);
+
+    if (!res.ok) {
+      let retryAfterMs: number | undefined;
+      if (res.status === 429) {
+        const waitMs = await readRetryAfterMs(res);
+        if (waitMs > 0) retryAfterMs = waitMs;
+      }
+      return {
+        ok: false,
+        reason: 'http',
+        status: res.status,
+        ...(retryAfterMs !== undefined ? { retryAfterMs } : {}),
+      };
+    }
+
+    try {
+      const body = (await res.json()) as { ok?: unknown; result?: unknown };
+      if (body.ok !== true || !Array.isArray(body.result)) return { ok: false, reason: 'invalid' };
+      return { ok: true, updates: body.result as TelegramUpdate[] };
+    } catch {
+      return { ok: false, reason: 'invalid' };
+    }
+  }
+
+  return { sendMessage, answerCallbackQuery, setMyCommands, getUpdates };
 }

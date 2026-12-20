@@ -12,6 +12,10 @@ export interface BotConfig {
   webappBaseUrl: string;
   supportNotifyEnabled: boolean;
   heartbeatEnabled: boolean;
+  /** Long polling входящих Telegram updates (меню и выбор ноды). По умолчанию включён. */
+  telegramPollingEnabled: boolean;
+  /** Таймаут long polling getUpdates в секундах (0 — короткий опрос). */
+  telegramPollTimeoutSeconds: number;
   queueMaxItems: number;
   dedupMemory: number;
   telegramRequestTimeoutMs: number;
@@ -63,6 +67,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ConfigResult {
       webappBaseUrl,
       supportNotifyEnabled: parseBool(env.SUPPORT_NOTIFY_ENABLED, true),
       heartbeatEnabled: parseBool(env.HEARTBEAT_ENABLED, true),
+      telegramPollingEnabled: parseBool(env.TELEGRAM_POLLING_ENABLED, true),
+      telegramPollTimeoutSeconds: clampInt(env.TELEGRAM_POLL_TIMEOUT_SECONDS, 0, 50, 25),
       queueMaxItems: clampInt(env.QUEUE_MAX_ITEMS, 1, 10_000, 100),
       dedupMemory: clampInt(env.DEDUP_MEMORY, 1, 100_000, 1000),
       telegramRequestTimeoutMs: clampInt(env.TELEGRAM_REQUEST_TIMEOUT_MS, 1000, 120_000, 30_000),

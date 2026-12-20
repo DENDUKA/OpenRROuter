@@ -630,6 +630,25 @@ ssh -i "$env:USERPROFILE\.ssh\id_ed25519_opencode" -o StrictHostKeyChecking=yes 
 
 ### Интеграция с ORR — `/api/integrations/*` (2026-11-19)
 
+**Маршрутизация DeepSeek с изображениями (2026-12-20).** На ноде `31.76.49.2`
+выключены Vision, Audio и Video Bridge, перенаправление vision для текстовых моделей,
+аварийный fallback, универсальный context handoff и CLIProxyAPI fallback.
+Task Routing выключен, `webSearchRouteModel` и `handoffModel` пустые,
+кастомных алиасов и model-to-combo mappings нет. Правила `helium-high` и
+`helium-low` отключены.
+
+- У каждого комбо DeepSeek обе ступени запрашивают один и тот же ID модели в
+  OpenCode Go и Command Code. У Command Code подтверждён разбор PNG на
+  `deepseek-v4.1-flash` и `deepseek-v4-flash`, для обоих маршрутов задано
+  `vision: true`. OpenCode Go во время проверки возвращал `429` по квоте.
+- Для `deepseek-v4-pro` у обеих ступеней задано `vision: false`. Комбо возвращает
+  `400 capability_mismatch` на изображение и `200` на текст. Запрос напрямую
+  к `command-code/deepseek/deepseek-v4-pro` обходит фильтр комбо и может вернуть
+  `200` без анализа картинки. В профилях DSH модель объявлена текстовой.
+- Через `https://api.rawrter.com/v1` с ключом из профиля DSH проверены
+  `400 capability_mismatch` для Pro с картинкой и `200` с ответом выбранной
+  модели для Pro с текстом и для обеих Flash с картинкой.
+
 OmniRoute на ноде — **замена ноды 9Router**, а не отдельная сущность. Контракт 9Router
 (`/api/integrations/*`) реализован **на стороне ноды** (форк `DENDUKA/OmniRoute`, ветка
 `release/v3.8.55`), поэтому ORR не меняется вообще: ControlPlane, CollectorService и WebApp

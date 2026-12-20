@@ -492,7 +492,7 @@ public sealed partial class BillingRepository
             order by CostUsd desc, Requests desc, ModelId asc;
 
             select
-                to_char(created_at_utc at time zone 'UTC', 'YYYY-MM-DD') as Date,
+                to_char((created_at_utc at time zone 'UTC')::date, 'YYYY-MM-DD') as Date,
                 model_id as ModelId,
                 count(*) as Requests,
                 coalesce(sum(input_tokens), 0) as InputTokens,

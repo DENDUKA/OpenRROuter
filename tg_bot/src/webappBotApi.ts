@@ -72,11 +72,11 @@ function mapHttpFailure(status: number, errorCode: string | undefined): { ok: fa
   if (status === 401 || errorCode === 'unauthorized') {
     return { ok: false, kind: 'access', message: 'Ошибка доступа к данным сайта.' };
   }
-  if (errorCode === 'control_plane_unavailable' || status === 503) {
-    return { ok: false, kind: 'unavailable', message: 'Сервис нод временно недоступен. Попробуйте позже.' };
-  }
   if (errorCode === 'service_unavailable') {
     return { ok: false, kind: 'unavailable', message: 'Сервис сайта временно недоступен. Попробуйте позже.' };
+  }
+  if (errorCode === 'control_plane_unavailable' || status === 503) {
+    return { ok: false, kind: 'unavailable', message: 'Сервис нод временно недоступен. Попробуйте позже.' };
   }
   if (errorCode === 'control_plane_error' || status === 502) {
     return { ok: false, kind: 'error', message: 'Сервис нод вернул ошибку. Попробуйте позже.' };

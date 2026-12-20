@@ -379,6 +379,27 @@ describe('доступ только из чата TELEGRAM_CHAT_ID', () => {
 });
 
 describe('ошибки WebApp', () => {
+  it('503 service_unavailable (WebApp без настроенного токена) → сообщение о недоступности сайта', async () => {
+    const h = createHarness({
+      webapp: () => jsonResponse({ error: 'service_unavailable' }, 503),
+    });
+    await h.bot.handleUpdate(messageUpdate(1, CHAT_ID, '/quotas'));
+    const sends = h.sendCalls();
+    expect(sends).toHaveLength(1);
+    expect(String(sends[0]?.body?.text)).toContain('Сервис сайта временно недоступен');
+    expect(String(sends[0]?.body?.text)).not.toContain('Сервис нод');
+  });
+
+  it('401 unauthorized → понятное сообщение об ошибке доступа', async () => {
+    const h = createHarness({
+      webapp: () => jsonResponse({ error: 'unauthorized' }, 401),
+    });
+    await h.bot.handleUpdate(messageUpdate(1, CHAT_ID, '/quotas'));
+    const sends = h.sendCalls();
+    expect(sends).toHaveLength(1);
+    expect(String(sends[0]?.body?.text)).toContain('Ошибка доступа к данным сайта');
+  });
+
   it('недоступность ControlPlane (503) → короткое сообщение пользователю', async () => {
     const h = createHarness({
       webapp: () => jsonResponse({ error: 'control_plane_unavailable' }, 503),

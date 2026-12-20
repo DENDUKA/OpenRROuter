@@ -132,6 +132,7 @@ public sealed class BotNodesEndpointTests : IClassFixture<WebApplicationFactory<
         var body = await response.Content.ReadAsStringAsync();
         body.Should().NotContain(ControlToken);
         body.Should().NotContain("controlToken");
+        body.Should().NotContain("endpointUrl");
         body.Should().NotContain("keyPreview");
         body.Should().NotContain("authType");
         body.Should().NotContain("testStatus");
@@ -254,6 +255,25 @@ public sealed class BotNodesEndpointTests : IClassFixture<WebApplicationFactory<
         response.Content.Headers.ContentType?.MediaType.Should().Be("application/json");
         using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         doc.RootElement.GetProperty("error").GetString().Should().Be("control_plane_unavailable");
+    }
+
+    [Fact]
+    public async Task Nodes_maps_non_unavailability_rpc_to_control_plane_error()
+    {
+        using var factory = CreateFactory(_baseFactory, Token, new FakeControlPlaneProvider
+        {
+            ListFailure = new RpcException(new Status(StatusCode.Internal, "control plane internal error"))
+        });
+        using var client = factory.CreateClient();
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/internal/bot/nodes");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", Token);
+
+        using var response = await client.SendAsync(request);
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadGateway);
+        response.Content.Headers.ContentType?.MediaType.Should().Be("application/json");
+        using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        doc.RootElement.GetProperty("error").GetString().Should().Be("control_plane_error");
     }
 
     [Fact]

@@ -480,7 +480,7 @@ TypeScript/Node.js 24/Fastify, отдельный Compose-проект `rawrter-
 закрытый HTTP API WebApp. Меню бота содержит одну команду `quotas` — «Получить квоты провайдеров подключенных к нодам»:
 long polling `getUpdates` принимает updates только из чата `TELEGRAM_CHAT_ID`, по команде бот присылает
 inline-кнопки нод, а по выбранной ноде — сводку остатков квот провайдеров из
-`/internal/bot/nodes` и `/internal/bot/nodes/{nodeId}/provider-quotas`. Ошибки WebApp и Telegram деградируют
+`/internal/bot/nodes` и `/internal/bot/nodes/{nodeId}/provider-quotas`. В сводке для `antigravity` показываются только summary-квоты `gemini_weekly` и `gemini_session` (при отсутствии обеих — все квоты), остальные провайдеры выводятся полностью. Ошибки WebApp и Telegram деградируют
 до понятного сообщения и backoff, не роняя процесс. Топиков и ответов клиентам нет. Отдельную БД не создавать;
 будущий доступ к существующей БД — только чтение, текущая очередь остаётся in-memory.
 

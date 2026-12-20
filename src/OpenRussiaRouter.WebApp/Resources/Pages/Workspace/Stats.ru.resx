@@ -1,0 +1,215 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <data name="Stats_Title" xml:space="preserve">
+    <value>Статистика</value>
+  </data>
+  <data name="Stats_UserTitle" xml:space="preserve">
+    <value>Статистика пользователя</value>
+  </data>
+  <data name="Stats_Desc" xml:space="preserve">
+    <value>Расход токенов по всем вашим API-ключам за выбранный период.</value>
+  </data>
+  <data name="Stats_UserDesc" xml:space="preserve">
+    <value>Расход токенов пользователя {0} за выбранный период.</value>
+  </data>
+  <data name="Stats_BackToUsers" xml:space="preserve">
+    <value>← Все пользователи</value>
+  </data>
+  <data name="Stats_AdminViewBadge" xml:space="preserve">
+    <value>Просмотр пользователя</value>
+  </data>
+  <data name="Stats_PeriodLabel" xml:space="preserve">
+    <value>Период</value>
+  </data>
+  <data name="Stats_Period1d" xml:space="preserve">
+    <value>1 день</value>
+  </data>
+  <data name="Stats_Period7d" xml:space="preserve">
+    <value>7 дней</value>
+  </data>
+  <data name="Stats_Period30d" xml:space="preserve">
+    <value>30 дней</value>
+  </data>
+  <data name="Stats_PeriodApply" xml:space="preserve">
+    <value>Показать</value>
+  </data>
+  <data name="Stats_TotalTokens" xml:space="preserve">
+    <value>Всего токенов</value>
+  </data>
+  <data name="Stats_TotalTokensNote" xml:space="preserve">
+    <value>вход + выход</value>
+  </data>
+  <data name="Stats_InputTokens" xml:space="preserve">
+    <value>Входные токены</value>
+  </data>
+  <data name="Stats_InputTokensNote" xml:space="preserve">
+    <value>включая кэш</value>
+  </data>
+  <data name="Stats_OutputTokens" xml:space="preserve">
+    <value>Выходные токены</value>
+  </data>
+  <data name="Stats_OutputTokensNote" xml:space="preserve">
+    <value>ответы моделей</value>
+  </data>
+  <data name="Stats_CacheTokens" xml:space="preserve">
+    <value>Кэш-токены</value>
+  </data>
+  <data name="Stats_CacheTokensNote" xml:space="preserve">
+    <value>входят во входные</value>
+  </data>
+  <data name="Stats_Requests" xml:space="preserve">
+    <value>Запросов</value>
+  </data>
+  <data name="Stats_RequestsNote" xml:space="preserve">
+    <value>за выбранный период</value>
+  </data>
+  <data name="Stats_Cost" xml:space="preserve">
+    <value>Стоимость</value>
+  </data>
+  <data name="Stats_CostNote" xml:space="preserve">
+    <value>списано с баланса</value>
+  </data>
+  <data name="Stats_TokenInvariantHint" xml:space="preserve">
+    <value>Кэш-токены входят во входные и не суммируются повторно: «Всего» = вход + выход.</value>
+  </data>
+  <data name="Stats_HeatmapTitle" xml:space="preserve">
+    <value>Token Usage Heatmap</value>
+  </data>
+  <data name="Stats_HeatmapSub" xml:space="preserve">
+    <value>Интенсивность по числу токенов в день · последние 30 дней</value>
+  </data>
+  <data name="Stats_HeatmapLess" xml:space="preserve">
+    <value>Меньше</value>
+  </data>
+  <data name="Stats_HeatmapMore" xml:space="preserve">
+    <value>Больше</value>
+  </data>
+  <data name="Stats_HeatmapNoUsage" xml:space="preserve">
+    <value>Нет расхода за этот день</value>
+  </data>
+  <data name="Stats_TooltipByModel" xml:space="preserve">
+    <value>По моделям</value>
+  </data>
+  <data name="Stats_TooltipColModel" xml:space="preserve">
+    <value>Модель</value>
+  </data>
+  <data name="Stats_TooltipColRequests" xml:space="preserve">
+    <value>Кол-во запросов</value>
+  </data>
+  <data name="Stats_TooltipColCost" xml:space="preserve">
+    <value>Стоимость</value>
+  </data>
+  <data name="Stats_TooltipMoreModels" xml:space="preserve">
+    <value>+ ещё {0}</value>
+  </data>
+  <data name="Stats_HeatmapActiveDays" xml:space="preserve">
+    <value>Активных дней</value>
+  </data>
+  <data name="Stats_HeatmapPeakDay" xml:space="preserve">
+    <value>Максимум за день</value>
+  </data>
+  <data name="Stats_HeatmapAvgActive" xml:space="preserve">
+    <value>Среднее в активный день</value>
+  </data>
+  <data name="Stats_HeatmapStreak" xml:space="preserve">
+    <value>Серия на конец периода</value>
+  </data>
+  <data name="Stats_ByModel" xml:space="preserve">
+    <value>По моделям</value>
+  </data>
+  <data name="Stats_AccessDenied" xml:space="preserve">
+    <value>Недостаточно прав для просмотра статистики другого пользователя.</value>
+  </data>
+  <data name="Stats_HeatmapSideTitle" xml:space="preserve">
+    <value>Итоги за 30 дней</value>
+  </data>
+  <data name="Stats_HeatmapActiveDaysValue" xml:space="preserve">
+    <value>{0} из {1}</value>
+  </data>
+  <data name="Stats_HeatmapActiveDaysSub" xml:space="preserve">
+    <value>дней с расходом</value>
+  </data>
+  <data name="Stats_HeatmapAvgActiveSub" xml:space="preserve">
+    <value>токенов в день с расходом</value>
+  </data>
+  <data name="Stats_HeatmapStreakSub" xml:space="preserve">
+    <value>подряд, включая сегодня</value>
+  </data>
+  <data name="Stats_HeatmapGridAria" xml:space="preserve">
+    <value>Календарь использования токенов за последние 30 дней</value>
+  </data>
+  <data name="Stats_HeatmapLegendAria" xml:space="preserve">
+    <value>Шкала интенсивности</value>
+  </data>
+  <data name="Stats_ByModelPeriod" xml:space="preserve">
+    <value>За {0}</value>
+  </data>
+  <data name="Stats_ModelsCount" xml:space="preserve">
+    <value>Моделей: {0}</value>
+  </data>
+  <data name="Stats_ThRequests" xml:space="preserve">
+    <value>Запросы</value>
+  </data>
+  <data name="Stats_ThInput" xml:space="preserve">
+    <value>Вход</value>
+  </data>
+  <data name="Stats_ThOutput" xml:space="preserve">
+    <value>Выход</value>
+  </data>
+  <data name="Stats_ThCache" xml:space="preserve">
+    <value>Кэш</value>
+  </data>
+  <data name="Stats_NoData" xml:space="preserve">
+    <value>Нет данных за выбранный период.</value>
+  </data>
+  <data name="Stats_LoadFailed" xml:space="preserve">
+    <value>Не удалось загрузить статистику: {0}</value>
+  </data>
+  <data name="Stats_UserNotFound" xml:space="preserve">
+    <value>Пользователь не найден.</value>
+  </data>
+  <data name="Stats_GoToMyStats" xml:space="preserve">
+    <value>Перейти к моей статистике</value>
+  </data>
+  <data name="Stats_TokenForms" xml:space="preserve">
+    <value>токен,токена,токенов</value>
+  </data>
+  <data name="Stats_RequestForms" xml:space="preserve">
+    <value>запрос,запроса,запросов</value>
+  </data>
+  <data name="Stats_ModelForms" xml:space="preserve">
+    <value>модель,модели,моделей</value>
+  </data>
+  <data name="Stats_DayForms" xml:space="preserve">
+    <value>день,дня,дней</value>
+  </data>
+</root>

@@ -201,4 +201,18 @@ public interface IBillingRepository
         IReadOnlyCollection<string>? excludeUserIds = null,
         IReadOnlyCollection<string>? newUserIds = null,
         CancellationToken ct = default);
+
+    /// <summary>
+    /// Личная статистика пользователя по <c>billing.usage_records</c> (все его ключи,
+    /// включая удалённые и отключённые). <paramref name="summaryFromUtc"/>..<paramref name="summaryToUtc"/>
+    /// — окно сводки и разбивки по моделям; <paramref name="heatmapFromUtc"/>..<paramref name="heatmapToUtc"/>
+    /// — окно дневных бакетов (группировка по календарной дате UTC). Обе границы включительно.
+    /// </summary>
+    Task<UserUsageStats> GetUserUsageStatsAsync(
+        string userId,
+        DateTimeOffset summaryFromUtc,
+        DateTimeOffset summaryToUtc,
+        DateTimeOffset heatmapFromUtc,
+        DateTimeOffset heatmapToUtc,
+        CancellationToken ct = default);
 }

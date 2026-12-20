@@ -894,6 +894,19 @@ public sealed partial class BillingApplicationService(
         return await repository.GetDailyStatsAsync(sinceUtc, excludeUserIds, newUserIds, ct).ConfigureAwait(false);
     }
 
+    public async Task<UserUsageStats> GetUserUsageStatsAsync(
+        string userId,
+        DateTimeOffset summaryFromUtc,
+        DateTimeOffset summaryToUtc,
+        DateTimeOffset heatmapFromUtc,
+        DateTimeOffset heatmapToUtc,
+        CancellationToken ct = default)
+    {
+        var normalizedUserId = Preconditions.RequireValue(userId, nameof(userId));
+        return await repository.GetUserUsageStatsAsync(
+            normalizedUserId, summaryFromUtc, summaryToUtc, heatmapFromUtc, heatmapToUtc, ct).ConfigureAwait(false);
+    }
+
     public async Task<IngestSubscriptionUsageResult> IngestSubscriptionUsageAsync(
         string nodeId, IReadOnlyList<SubscriptionUsageInput> rows, CancellationToken ct = default)
     {

@@ -1286,6 +1286,67 @@ public sealed class GrpcBillingService(
         return response;
     }
 
+    public override async Task<GetUserUsageStatsResponse> GetUserUsageStats(
+        GetUserUsageStatsRequest request,
+        ServerCallContext context)
+    {
+        if (string.IsNullOrWhiteSpace(request.UserId))
+            return new GetUserUsageStatsResponse();
+
+        var ct = context?.CancellationToken ?? CancellationToken.None;
+        var summaryFrom = ParseOptionalTimestamp(request.SummaryFromUtc) ?? DateTimeOffset.UnixEpoch;
+        var summaryTo = ParseOptionalTimestamp(request.SummaryToUtc) ?? DateTimeOffset.UtcNow;
+        var heatmapFrom = ParseOptionalTimestamp(request.HeatmapFromUtc) ?? summaryFrom;
+        var heatmapTo = ParseOptionalTimestamp(request.HeatmapToUtc) ?? summaryTo;
+
+        var stats = await billing.GetUserUsageStatsAsync(
+            request.UserId, summaryFrom, summaryTo, heatmapFrom, heatmapTo, ct).ConfigureAwait(false);
+
+        var response = new GetUserUsageStatsResponse
+        {
+            TotalRequests = stats.TotalRequests,
+            TotalInputTokens = stats.TotalInputTokens,
+            TotalOutputTokens = stats.TotalOutputTokens,
+            TotalCacheTokens = stats.TotalCacheTokens,
+            TotalCostUsd = stats.TotalCost.Amount.ToString(CultureInfo.InvariantCulture)
+        };
+
+        response.Models.AddRange(stats.Models.Select(m => new Contracts.Grpc.Billing.V1.ActivityModelSummary
+        {
+            ModelId = m.ModelId,
+            Requests = m.Requests,
+            InputTokens = m.InputTokens,
+            OutputTokens = m.OutputTokens,
+            CacheTokens = m.CacheTokens,
+            CostUsd = m.Cost.Amount.ToString(CultureInfo.InvariantCulture)
+        }));
+
+        foreach (var bucket in stats.DailyBuckets)
+        {
+            var bucketResponse = new Contracts.Grpc.Billing.V1.DailyTokenUsageBucket
+            {
+                Date = bucket.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                Requests = bucket.Requests,
+                InputTokens = bucket.InputTokens,
+                OutputTokens = bucket.OutputTokens,
+                CacheTokens = bucket.CacheTokens,
+                CostUsd = bucket.Cost.Amount.ToString(CultureInfo.InvariantCulture)
+            };
+            bucketResponse.Models.AddRange(bucket.Models.Select(m => new Contracts.Grpc.Billing.V1.DailyModelUsage
+            {
+                ModelId = m.ModelId,
+                Requests = m.Requests,
+                InputTokens = m.InputTokens,
+                OutputTokens = m.OutputTokens,
+                CacheTokens = m.CacheTokens,
+                CostUsd = m.Cost.Amount.ToString(CultureInfo.InvariantCulture)
+            }));
+            response.DailyBuckets.Add(bucketResponse);
+        }
+
+        return response;
+    }
+
     public override async Task<IngestSubscriptionUsageResponse> IngestSubscriptionUsage(
         IngestSubscriptionUsageRequest request, ServerCallContext context)
     {

@@ -46,6 +46,16 @@ public class BillingProvider(BillingGrpc.BillingServiceClient client)
         CancellationToken cancellationToken = default)
         => _usage.GetActivitySummaryAsync(apiKeyIds, fromUtc, toUtc, cancellationToken);
 
+    public virtual Task<UserUsageStatsInfo> GetUserUsageStatsAsync(
+        string userId,
+        DateTimeOffset summaryFromUtc,
+        DateTimeOffset summaryToUtc,
+        DateTimeOffset heatmapFromUtc,
+        DateTimeOffset heatmapToUtc,
+        CancellationToken cancellationToken = default)
+        => _usage.GetUserUsageStatsAsync(
+            userId, summaryFromUtc, summaryToUtc, heatmapFromUtc, heatmapToUtc, cancellationToken);
+
     // ── API Key Limits ───────────────────────────────────────────────────────
 
     public Task<ApiKeyLimitSettingsInfo> GetApiKeyLimitSettingsAsync(string userId, string apiKeyId, CancellationToken cancellationToken = default)

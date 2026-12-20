@@ -1,4 +1,5 @@
 using System.Data;
+using System.Globalization;
 using Dapper;
 using OpenRussiaRouter.BillingService.Application.Services;
 using OpenRussiaRouter.BillingService.Application.Subscriptions;
@@ -441,6 +442,146 @@ public sealed partial class BillingRepository
             MoneyAmount.Usd(totals.CostUsd),
             models,
             keys);
+    }
+
+    public async Task<UserUsageStats> GetUserUsageStatsAsync(
+        string userId,
+        DateTimeOffset summaryFromUtc,
+        DateTimeOffset summaryToUtc,
+        DateTimeOffset heatmapFromUtc,
+        DateTimeOffset heatmapToUtc,
+        CancellationToken ct = default)
+    {
+        using var connection = connectionFactory.CreateConnection();
+        var parameters = new DynamicParameters();
+        parameters.Add("UserId", userId);
+        parameters.Add("SummaryFromUtc", summaryFromUtc);
+        parameters.Add("SummaryToUtc", summaryToUtc);
+        parameters.Add("HeatmapFromUtc", heatmapFromUtc);
+        parameters.Add("HeatmapToUtc", heatmapToUtc);
+
+        // Один round-trip: сводка, разбивка по моделям за период и дневная детализация.
+        // Все три запроса фильтруют по (user_id, created_at_utc) и попадают в
+        // ix_billing_usage_records_user_created_request — новых миграций не нужно.
+        // Дневная группировка по календарной дате UTC: (created_at_utc AT TIME ZONE 'UTC')::date.
+        using var multi = await connection.QueryMultipleAsync(new CommandDefinition(
+            """
+            select
+                count(*) as Requests,
+                coalesce(sum(input_tokens), 0) as InputTokens,
+                coalesce(sum(output_tokens), 0) as OutputTokens,
+                coalesce(sum(cache_tokens), 0) as CacheTokens,
+                coalesce(sum(cost_amount), 0) as CostUsd
+            from billing.usage_records
+            where user_id = @UserId
+              and created_at_utc >= @SummaryFromUtc
+              and created_at_utc <= @SummaryToUtc;
+
+            select
+                model_id as ModelId,
+                count(*) as Requests,
+                coalesce(sum(input_tokens), 0) as InputTokens,
+                coalesce(sum(output_tokens), 0) as OutputTokens,
+                coalesce(sum(cache_tokens), 0) as CacheTokens,
+                coalesce(sum(cost_amount), 0) as CostUsd
+            from billing.usage_records
+            where user_id = @UserId
+              and created_at_utc >= @SummaryFromUtc
+              and created_at_utc <= @SummaryToUtc
+            group by model_id
+            order by CostUsd desc, Requests desc, ModelId asc;
+
+            select
+                to_char(created_at_utc at time zone 'UTC', 'YYYY-MM-DD') as Date,
+                model_id as ModelId,
+                count(*) as Requests,
+                coalesce(sum(input_tokens), 0) as InputTokens,
+                coalesce(sum(output_tokens), 0) as OutputTokens,
+                coalesce(sum(cache_tokens), 0) as CacheTokens,
+                coalesce(sum(cost_amount), 0) as CostUsd
+            from billing.usage_records
+            where user_id = @UserId
+              and created_at_utc >= @HeatmapFromUtc
+              and created_at_utc <= @HeatmapToUtc
+            group by (created_at_utc at time zone 'UTC')::date, model_id
+            order by Date asc, CostUsd desc, Requests desc, ModelId asc;
+            """,
+            parameters,
+            cancellationToken: ct)).ConfigureAwait(false);
+
+        var totals = await multi.ReadSingleAsync<(long Requests, long InputTokens, long OutputTokens, long CacheTokens, decimal CostUsd)>().ConfigureAwait(false);
+        var modelRows = (await multi.ReadAsync<UserUsageModelRow>().ConfigureAwait(false)).ToArray();
+        var dailyRows = (await multi.ReadAsync<UserUsageDailyModelRow>().ConfigureAwait(false)).ToArray();
+
+        var models = modelRows
+            .Select(row => new ActivityModelSummary(
+                row.ModelId,
+                row.Requests,
+                row.InputTokens,
+                row.OutputTokens,
+                row.CacheTokens,
+                MoneyAmount.Usd(row.CostUsd)))
+            .ToArray();
+
+        var dailyBuckets = dailyRows
+            .GroupBy(row => DateOnly.ParseExact(row.Date, "yyyy-MM-dd", CultureInfo.InvariantCulture))
+            .OrderBy(g => g.Key)
+            .Select(group =>
+            {
+                var groupRows = group.ToArray();
+                var dailyModels = groupRows
+                    .Select(row => new DailyModelUsage(
+                        row.ModelId,
+                        row.Requests,
+                        row.InputTokens,
+                        row.OutputTokens,
+                        row.CacheTokens,
+                        MoneyAmount.Usd(row.CostUsd)))
+                    .OrderByDescending(m => m.Cost.Amount)
+                    .ThenByDescending(m => m.Requests)
+                    .ThenBy(m => m.ModelId, StringComparer.Ordinal)
+                    .ToArray();
+
+                return new DailyTokenUsageBucket(
+                    group.Key,
+                    groupRows.Sum(row => row.Requests),
+                    groupRows.Sum(row => row.InputTokens),
+                    groupRows.Sum(row => row.OutputTokens),
+                    groupRows.Sum(row => row.CacheTokens),
+                    MoneyAmount.Usd(groupRows.Sum(row => row.CostUsd)),
+                    dailyModels);
+            })
+            .ToArray();
+
+        return new UserUsageStats(
+            totals.Requests,
+            totals.InputTokens,
+            totals.OutputTokens,
+            totals.CacheTokens,
+            MoneyAmount.Usd(totals.CostUsd),
+            models,
+            dailyBuckets);
+    }
+
+    private sealed class UserUsageModelRow
+    {
+        public string ModelId { get; set; } = string.Empty;
+        public long Requests { get; set; }
+        public long InputTokens { get; set; }
+        public long OutputTokens { get; set; }
+        public long CacheTokens { get; set; }
+        public decimal CostUsd { get; set; }
+    }
+
+    private sealed class UserUsageDailyModelRow
+    {
+        public string Date { get; set; } = string.Empty;
+        public string ModelId { get; set; } = string.Empty;
+        public long Requests { get; set; }
+        public long InputTokens { get; set; }
+        public long OutputTokens { get; set; }
+        public long CacheTokens { get; set; }
+        public decimal CostUsd { get; set; }
     }
 
     public async Task AddAnomalyAsync(BillingAnomaly anomaly, CancellationToken ct = default)

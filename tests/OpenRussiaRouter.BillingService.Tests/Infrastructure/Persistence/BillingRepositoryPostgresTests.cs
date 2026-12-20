@@ -692,6 +692,63 @@ public sealed class BillingRepositoryPostgresTests
         withNewUsers.NewUsers[0].HasPaidTopup.Should().BeFalse();
     }
 
+    [Fact]
+    [Trait("Category", "PostgreSQL")]
+    public async Task GetUserUsageStatsAsync_GroupsByUtcDateAndModel()
+    {
+        await using var database = await PostgresTestDatabase.StartAsync();
+        if (database is null) return;
+
+        database.ApplyMigration();
+        database.Truncate();
+        var repository = new BillingRepository(new BillingDbConnectionFactory(database.ConnectionString));
+        var day1 = new DateTimeOffset(2026, 12, 19, 23, 0, 0, TimeSpan.Zero);
+        var day2 = new DateTimeOffset(2026, 12, 20, 1, 0, 0, TimeSpan.Zero);
+
+        await repository.RecordUsageWithTransactionAsync(
+            new ActivityByTokenRecord("req-1", "key-1", "sk-or-test", "model-a", "node-1",
+                new TokenUsage(1_000, 100, 200), MoneyAmount.Usd(0.01m), "succeeded", day1, day1),
+            new UsageRecord("req-1", "user-1", "key-1", "model-a", "v1", "node-1",
+                new TokenUsage(1_000, 100, 200), MoneyAmount.Usd(0.01m), "succeeded", day1),
+            ledgerEntry: null);
+        await repository.RecordUsageWithTransactionAsync(
+            new ActivityByTokenRecord("req-2", "key-1", "sk-or-test", "model-b", "node-1",
+                new TokenUsage(500, 50, 100), MoneyAmount.Usd(0.02m), "succeeded", day2, day2),
+            new UsageRecord("req-2", "user-1", "key-1", "model-b", "v1", "node-1",
+                new TokenUsage(500, 50, 100), MoneyAmount.Usd(0.02m), "succeeded", day2),
+            ledgerEntry: null);
+        await repository.RecordUsageWithTransactionAsync(
+            new ActivityByTokenRecord("req-other", "key-1", "sk-or-test", "model-a", "node-1",
+                new TokenUsage(9_000, 900, 0), MoneyAmount.Usd(0.03m), "succeeded", day2, day2),
+            new UsageRecord("req-other", "user-2", "key-1", "model-a", "v1", "node-1",
+                new TokenUsage(9_000, 900, 0), MoneyAmount.Usd(0.03m), "succeeded", day2),
+            ledgerEntry: null);
+
+        var stats = await repository.GetUserUsageStatsAsync(
+            "user-1",
+            new DateTimeOffset(2026, 12, 19, 0, 0, 0, TimeSpan.Zero),
+            new DateTimeOffset(2026, 12, 21, 0, 0, 0, TimeSpan.Zero),
+            new DateTimeOffset(2026, 12, 20, 0, 0, 0, TimeSpan.Zero),
+            new DateTimeOffset(2026, 12, 21, 0, 0, 0, TimeSpan.Zero));
+
+        stats.TotalRequests.Should().Be(2);
+        stats.TotalInputTokens.Should().Be(1_500);
+        stats.TotalOutputTokens.Should().Be(150);
+        stats.TotalCacheTokens.Should().Be(300);
+        stats.TotalCost.Amount.Should().Be(0.03m);
+        stats.Models.Select(m => m.ModelId).Should().Equal("model-b", "model-a");
+
+        stats.DailyBuckets.Should().ContainSingle();
+        var bucket = stats.DailyBuckets[0];
+        bucket.Date.Should().Be(new DateOnly(2026, 12, 20));
+        bucket.Requests.Should().Be(1);
+        bucket.InputTokens.Should().Be(500);
+        bucket.OutputTokens.Should().Be(50);
+        bucket.CacheTokens.Should().Be(100);
+        bucket.Cost.Amount.Should().Be(0.02m);
+        bucket.Models.Should().ContainSingle(m => m.ModelId == "model-b");
+    }
+
     private static Payment CreatePayment(string id, DateTimeOffset createdAt) =>
         new(id, "user-1", "mock", null, id, $"client-{id}",
             10, "USD", 10, "USD", MoneyAmount.Usd(10), 1, "fallback", createdAt,

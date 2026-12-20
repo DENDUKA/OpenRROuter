@@ -1083,6 +1083,86 @@ public sealed class InMemoryBillingRepository : IBillingRepository, IInMemoryBil
             weeklyLimit.HasValue && weeklySpent >= weeklyLimit.Value.Amount);
     }
 
+    public Task<UserUsageStats> GetUserUsageStatsAsync(
+        string userId,
+        DateTimeOffset summaryFromUtc,
+        DateTimeOffset summaryToUtc,
+        DateTimeOffset heatmapFromUtc,
+        DateTimeOffset heatmapToUtc,
+        CancellationToken ct = default)
+    {
+        var userRecords = _usageByRequestId.Values
+            .Where(u => u.UserId == userId)
+            .ToArray();
+
+        // Обе границы включительно — как в PostgreSQL-реализации.
+        var summaryRecords = userRecords
+            .Where(u => u.CreatedAtUtc >= summaryFromUtc && u.CreatedAtUtc <= summaryToUtc)
+            .ToArray();
+        var heatmapRecords = userRecords
+            .Where(u => u.CreatedAtUtc >= heatmapFromUtc && u.CreatedAtUtc <= heatmapToUtc)
+            .ToArray();
+
+        static IReadOnlyList<ActivityModelSummary> BuildModelSummaries(IEnumerable<UsageRecord> records) =>
+            records
+                .GroupBy(u => u.ModelId, StringComparer.Ordinal)
+                .Select(g => new ActivityModelSummary(
+                    g.Key,
+                    g.LongCount(),
+                    g.Sum(u => u.Usage.InputTokens),
+                    g.Sum(u => u.Usage.OutputTokens),
+                    g.Sum(u => u.Usage.CacheTokens),
+                    MoneyAmount.Usd(g.Sum(u => u.Cost.Amount))))
+                .OrderByDescending(m => m.Cost.Amount)
+                .ThenByDescending(m => m.Requests)
+                .ThenBy(m => m.ModelId, StringComparer.Ordinal)
+                .ToArray();
+
+        var models = BuildModelSummaries(summaryRecords);
+
+        var dailyBuckets = heatmapRecords
+            .GroupBy(u => DateOnly.FromDateTime(u.CreatedAtUtc.UtcDateTime))
+            .OrderBy(g => g.Key)
+            .Select(group =>
+            {
+                var groupRecords = group.ToArray();
+                var dailyModels = groupRecords
+                    .GroupBy(u => u.ModelId, StringComparer.Ordinal)
+                    .Select(g => new DailyModelUsage(
+                        g.Key,
+                        g.LongCount(),
+                        g.Sum(u => u.Usage.InputTokens),
+                        g.Sum(u => u.Usage.OutputTokens),
+                        g.Sum(u => u.Usage.CacheTokens),
+                        MoneyAmount.Usd(g.Sum(u => u.Cost.Amount))))
+                    .OrderByDescending(m => m.Cost.Amount)
+                    .ThenByDescending(m => m.Requests)
+                    .ThenBy(m => m.ModelId, StringComparer.Ordinal)
+                    .ToArray();
+
+                return new DailyTokenUsageBucket(
+                    group.Key,
+                    groupRecords.LongLength,
+                    groupRecords.Sum(u => u.Usage.InputTokens),
+                    groupRecords.Sum(u => u.Usage.OutputTokens),
+                    groupRecords.Sum(u => u.Usage.CacheTokens),
+                    MoneyAmount.Usd(groupRecords.Sum(u => u.Cost.Amount)),
+                    dailyModels);
+            })
+            .ToArray();
+
+        var stats = new UserUsageStats(
+            summaryRecords.LongLength,
+            summaryRecords.Sum(u => u.Usage.InputTokens),
+            summaryRecords.Sum(u => u.Usage.OutputTokens),
+            summaryRecords.Sum(u => u.Usage.CacheTokens),
+            MoneyAmount.Usd(summaryRecords.Sum(u => u.Cost.Amount)),
+            models,
+            dailyBuckets);
+
+        return Task.FromResult(stats);
+    }
+
     public Task<DailyStatsResult> GetDailyStatsAsync(
         DateTimeOffset sinceUtc,
         IReadOnlyCollection<string>? excludeUserIds = null,

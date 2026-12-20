@@ -53,6 +53,9 @@
   <data name="Nav_Activity" xml:space="preserve">
     <value>Активность</value>
   </data>
+  <data name="Nav_MyStats" xml:space="preserve">
+    <value>Моя статистика</value>
+  </data>
   <data name="Nav_Credits" xml:space="preserve">
     <value>Баланс</value>
   </data>

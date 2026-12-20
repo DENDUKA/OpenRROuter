@@ -32,6 +32,9 @@
   <data name="Nav_Activity" xml:space="preserve">
     <value>Activity</value>
   </data>
+  <data name="Nav_Stats" xml:space="preserve">
+    <value>Statistics</value>
+  </data>
   <data name="Nav_ApiKeys" xml:space="preserve">
     <value>API Keys</value>
   </data>

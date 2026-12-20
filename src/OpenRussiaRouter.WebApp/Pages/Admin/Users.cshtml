@@ -110,7 +110,7 @@
                         @foreach (var user in Model.Users)
                         {
                             <tr>
-                                <td>@user.Email</td>
+                                <td><a class="adm-user-email" href="/workspace/stats/@user.Id">@user.Email</a></td>
                                 <td>@user.Role</td>
                                 <td><span class="badge @(user.Status == "Active" ? "badge-success" : user.Status == "Disabled" ? "badge-danger" : "badge-secondary")">@user.Status</span></td>
                                 <td>@user.CreatedAt.ToLocalTime().ToString("g")</td>

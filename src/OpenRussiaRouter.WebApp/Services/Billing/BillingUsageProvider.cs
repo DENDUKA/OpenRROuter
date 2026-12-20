@@ -139,6 +139,46 @@ internal sealed class BillingUsageProvider(BillingGrpc.BillingServiceClient clie
                 ParseDecimal(k.CostUsd))).ToList());
     }
 
+    public async Task<UserUsageStatsInfo> GetUserUsageStatsAsync(
+        string userId,
+        DateTimeOffset summaryFromUtc,
+        DateTimeOffset summaryToUtc,
+        DateTimeOffset heatmapFromUtc,
+        DateTimeOffset heatmapToUtc,
+        CancellationToken cancellationToken = default)
+    {
+        var request = new OpenRussiaRouter.Contracts.Grpc.Billing.V1.GetUserUsageStatsRequest
+        {
+            UserId = userId,
+            SummaryFromUtc = summaryFromUtc.ToString("O", CultureInfo.InvariantCulture),
+            SummaryToUtc = summaryToUtc.ToString("O", CultureInfo.InvariantCulture),
+            HeatmapFromUtc = heatmapFromUtc.ToString("O", CultureInfo.InvariantCulture),
+            HeatmapToUtc = heatmapToUtc.ToString("O", CultureInfo.InvariantCulture)
+        };
+
+        var response = await client.GetUserUsageStatsAsync(request, cancellationToken: cancellationToken);
+
+        return new UserUsageStatsInfo(
+            response.TotalRequests,
+            response.TotalInputTokens,
+            response.TotalOutputTokens,
+            response.TotalCacheTokens,
+            ParseDecimal(response.TotalCostUsd),
+            response.Models.Select(m => new ActivityModelSummaryInfo(
+                m.ModelId, m.Requests, m.InputTokens, m.OutputTokens, m.CacheTokens,
+                ParseDecimal(m.CostUsd))).ToList(),
+            response.DailyBuckets.Select(b => new DailyTokenUsageBucketInfo(
+                DateOnly.ParseExact(b.Date, "yyyy-MM-dd", CultureInfo.InvariantCulture),
+                b.Requests,
+                b.InputTokens,
+                b.OutputTokens,
+                b.CacheTokens,
+                ParseDecimal(b.CostUsd),
+                b.Models.Select(m => new DailyModelUsageInfo(
+                    m.ModelId, m.Requests, m.InputTokens, m.OutputTokens, m.CacheTokens,
+                    ParseDecimal(m.CostUsd))).ToList())).ToList());
+    }
+
     public async Task<IReadOnlyList<AnomalyInfo>> ListAnomaliesAsync(CancellationToken cancellationToken = default)
     {
         var response = await client.ListBillingAnomaliesAsync(new OpenRussiaRouter.Contracts.Grpc.Billing.V1.ListBillingAnomaliesRequest(), cancellationToken: cancellationToken);

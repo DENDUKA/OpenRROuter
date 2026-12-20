@@ -1,0 +1,322 @@
+@page "/workspace/stats/{userId?}"
+@using System.Globalization
+@using OpenRussiaRouter.WebApp.Pages.Workspace
+@model Workspace.StatsModel
+@{
+    Layout = "~/Pages/Shared/_WorkspaceLayout.cshtml";
+    ViewData["Title"] = Model.IsAdminView ? Localizer["Stats_UserTitle"] : Localizer["Stats_Title"];
+
+    string Plural(long count, string formsKey)
+    {
+        var parts = Localizer[formsKey].Value.Split(',');
+        if (parts.Length < 3)
+            return parts.Length > 0 ? parts[^1].Trim() : string.Empty;
+
+        if (!string.Equals(CultureInfo.CurrentUICulture.TwoLetterISOLanguageName, "ru", StringComparison.OrdinalIgnoreCase))
+            return (count == 1 ? parts[0] : parts[1]).Trim();
+
+        var mod10 = count % 10;
+        var mod100 = count % 100;
+        if (mod10 == 1 && mod100 != 11) return parts[0].Trim();
+        if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return parts[1].Trim();
+        return parts[2].Trim();
+    }
+
+    string TokensText(long count) => $"{StatsModel.FormatInt(count)} {Plural(count, "Stats_TokenForms")}";
+    string RequestsText(long count) => $"{StatsModel.FormatInt(count)} {Plural(count, "Stats_RequestForms")}";
+    string ModelsText(long count) => $"{StatsModel.FormatInt(count)} {Plural(count, "Stats_ModelForms")}";
+    string ModelWord(long count) => Plural(count, "Stats_ModelForms");
+    string DaysText(long count) => $"{StatsModel.FormatInt(count)} {Plural(count, "Stats_DayForms")}";
+    string DayAria(HeatmapDayView day) => day.HasUsage
+        ? $"{Model.FormatDateWithWeekday(day.Date)}: {TokensText(day.TotalTokens)}, {RequestsText(day.Requests)}"
+        : $"{Model.FormatDateWithWeekday(day.Date)}: {Localizer["Stats_HeatmapNoUsage"].Value}";
+
+    var periodLabel = Model.Period switch
+    {
+        "1d" => Localizer["Stats_Period1d"].Value,
+        "7d" => Localizer["Stats_Period7d"].Value,
+        _ => Localizer["Stats_Period30d"].Value
+    };
+
+    var targetUserName = Model.TargetUser is null
+        ? Model.TargetUserId
+        : (string.IsNullOrWhiteSpace(Model.TargetUser.DisplayName) ? Model.TargetUser.Email : Model.TargetUser.DisplayName);
+}
+
+@if (Model.IsForbidden)
+{
+    <div class="ws-section-header">
+        <h2>@Localizer["Stats_Title"]</h2>
+    </div>
+    <div class="ws-panel">
+        <div class="ws-panel-body">
+            <div class="alert alert-danger" role="alert">@Localizer["Stats_AccessDenied"]</div>
+            <a class="btn btn-secondary btn-sm" href="/workspace/stats">@Localizer["Stats_GoToMyStats"]</a>
+        </div>
+    </div>
+}
+else if (Model.IsNotFound)
+{
+    <div class="ws-section-header">
+        <h2>@Localizer["Stats_Title"]</h2>
+    </div>
+    <div class="ws-panel">
+        <div class="ws-panel-body">
+            <div class="alert alert-danger" role="alert">@Localizer["Stats_UserNotFound"]</div>
+            <a class="btn btn-secondary btn-sm" href="/admin/users">@Localizer["Stats_BackToUsers"]</a>
+        </div>
+    </div>
+}
+else
+{
+    @if (Model.IsAdminView && Model.TargetUser != null)
+    {
+        <div class="st-admin-context">
+            <a class="st-back-link" href="/admin/users">@Localizer["Stats_BackToUsers"]</a>
+            <span class="st-view-note">
+                <span class="badge badge-info">@Localizer["Stats_AdminViewBadge"]</span>
+                <span>@targetUserName</span>
+                <span class="st-view-email">@Model.TargetUser.Email</span>
+            </span>
+        </div>
+    }
+
+    <div class="st-page-head">
+        <div class="ws-section-header">
+            <h2>@(Model.IsAdminView ? Localizer["Stats_UserTitle"] : Localizer["Stats_Title"])</h2>
+            <p class="ws-section-desc">
+                @(Model.IsAdminView
+                    ? Localizer["Stats_UserDesc", Model.TargetUser?.Email ?? Model.TargetUserId]
+                    : Localizer["Stats_Desc"])
+            </p>
+        </div>
+        <form method="get" action="@Model.PeriodFormAction" class="st-period-group">
+            <label class="st-period-label" for="st-period-select">@Localizer["Stats_PeriodLabel"]</label>
+            <div class="st-select-wrap">
+                <select class="form-select st-period-select" id="st-period-select" name="period"
+                        aria-label="@Localizer["Stats_PeriodLabel"]">
+                    <option value="1d" selected="@(Model.Period == "1d" ? "selected" : null)">@Localizer["Stats_Period1d"]</option>
+                    <option value="7d" selected="@(Model.Period == "7d" ? "selected" : null)">@Localizer["Stats_Period7d"]</option>
+                    <option value="30d" selected="@(Model.Period == "30d" ? "selected" : null)">@Localizer["Stats_Period30d"]</option>
+                </select>
+            </div>
+            <noscript><button type="submit" class="btn btn-secondary btn-sm">@Localizer["Stats_PeriodApply"]</button></noscript>
+        </form>
+    </div>
+
+    @if (Model.HasLoadError)
+    {
+        <div class="alert alert-danger" role="alert">@Localizer["Stats_LoadFailed", Model.LoadErrorDetail ?? string.Empty]</div>
+    }
+    else if (Model.Stats != null)
+    {
+        <div class="st-stat-grid" aria-live="polite" aria-atomic="true">
+            <div class="act-stat-card st-stat-card">
+                <div class="act-stat-label">@Localizer["Stats_TotalTokens"]</div>
+                <div class="act-stat-value">@StatsModel.FormatInt(Model.TotalTokens)</div>
+                <div class="st-stat-note">@Localizer["Stats_TotalTokensNote"]</div>
+            </div>
+            <div class="act-stat-card st-stat-card">
+                <div class="act-stat-label">@Localizer["Stats_InputTokens"]</div>
+                <div class="act-stat-value">@StatsModel.FormatInt(Model.Stats.TotalInputTokens)</div>
+                <div class="st-stat-note">@Localizer["Stats_InputTokensNote"]</div>
+            </div>
+            <div class="act-stat-card st-stat-card">
+                <div class="act-stat-label">@Localizer["Stats_OutputTokens"]</div>
+                <div class="act-stat-value">@StatsModel.FormatInt(Model.Stats.TotalOutputTokens)</div>
+                <div class="st-stat-note">@Localizer["Stats_OutputTokensNote"]</div>
+            </div>
+            <div class="act-stat-card st-stat-card">
+                <div class="act-stat-label">@Localizer["Stats_CacheTokens"]</div>
+                <div class="act-stat-value">@StatsModel.FormatInt(Model.Stats.TotalCacheTokens)</div>
+                <div class="st-stat-note">@Localizer["Stats_CacheTokensNote"]</div>
+            </div>
+            <div class="act-stat-card st-stat-card">
+                <div class="act-stat-label">@Localizer["Stats_Requests"]</div>
+                <div class="act-stat-value">@StatsModel.FormatInt(Model.Stats.TotalRequests)</div>
+                <div class="st-stat-note">@Localizer["Stats_RequestsNote"]</div>
+            </div>
+            <div class="act-stat-card st-stat-card">
+                <div class="act-stat-label">@Localizer["Stats_Cost"]</div>
+                <div class="act-stat-value">@StatsModel.FormatCost(Model.Stats.TotalCostUsd)</div>
+                <div class="st-stat-note">@Localizer["Stats_CostNote"]</div>
+            </div>
+        </div>
+        <p class="st-hint">@Localizer["Stats_TokenInvariantHint"]</p>
+
+        <section class="ws-panel st-heatmap-panel" aria-labelledby="heatmap-title">
+            <div class="ws-panel-header st-panel-head">
+                <div class="st-panel-head-text">
+                    <span class="st-panel-title" id="heatmap-title">@Localizer["Stats_HeatmapTitle"]</span>
+                    <span class="st-panel-sub">@Localizer["Stats_HeatmapSub"]</span>
+                </div>
+                <span class="st-panel-badge">@Model.FormatHeatmapRange()</span>
+            </div>
+            <div class="ws-panel-body st-heatmap-body">
+                <div class="st-hm-main">
+                    <div class="st-hm-cal" id="st-hm-grid" role="group" aria-label="@Localizer["Stats_HeatmapGridAria"]">
+                        <span class="st-hm-corner" aria-hidden="true"></span>
+                        @foreach (var dow in StatsModel.GetWeekdayHeaders())
+                        {
+                            <span class="st-hm-dow" aria-hidden="true">@dow</span>
+                        }
+                        @foreach (var week in Model.HeatmapWeeks)
+                        {
+                            <span class="st-hm-week-label @(week.IsMonthLabel ? "st-hm-week-label--month" : "")" aria-hidden="true">@Model.FormatDayMonth(week.LabelDate)</span>
+                            @foreach (var slot in week.Slots)
+                            {
+                                if (slot is null)
+                                {
+                                    <div class="st-hm-cell st-hm-cell--empty" aria-hidden="true"></div>
+                                }
+                                else
+                                {
+                                    <button type="button"
+                                            class="st-hm-cell lvl-@slot.Level @(slot.IsToday ? "is-today" : "")"
+                                            data-day-index="@slot.Index"
+                                            data-date="@slot.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)"
+                                            aria-label="@DayAria(slot)"></button>
+                                }
+                            }
+                        }
+                    </div>
+                    <div class="st-hm-legend" aria-label="@Localizer["Stats_HeatmapLegendAria"]">
+                        <span>@Localizer["Stats_HeatmapLess"]</span>
+                        <span class="st-hm-legend-cell lvl-0" aria-hidden="true"></span>
+                        <span class="st-hm-legend-cell lvl-1" aria-hidden="true"></span>
+                        <span class="st-hm-legend-cell lvl-2" aria-hidden="true"></span>
+                        <span class="st-hm-legend-cell lvl-3" aria-hidden="true"></span>
+                        <span class="st-hm-legend-cell lvl-4" aria-hidden="true"></span>
+                        <span>@Localizer["Stats_HeatmapMore"]</span>
+                    </div>
+                </div>
+                <div class="st-hm-side">
+                    <div class="st-hm-side-title">@Localizer["Stats_HeatmapSideTitle"]</div>
+                    <div class="st-hm-metrics">
+                        <div class="st-hm-metric">
+                            <div class="st-hm-metric-label">@Localizer["Stats_HeatmapActiveDays"]</div>
+                            <div class="st-hm-metric-value">@Localizer["Stats_HeatmapActiveDaysValue", Model.ActiveDaysCount, StatsModel.HeatmapDayCount]</div>
+                            <div class="st-hm-metric-sub">@Localizer["Stats_HeatmapActiveDaysSub"]</div>
+                        </div>
+                        <div class="st-hm-metric">
+                            <div class="st-hm-metric-label">@Localizer["Stats_HeatmapPeakDay"]</div>
+                            <div class="st-hm-metric-value">@(Model.PeakDay is null ? "—" : StatsModel.FormatInt(Model.PeakDayTokens))</div>
+                            <div class="st-hm-metric-sub">@(Model.PeakDay is { } peak ? $"{Model.FormatDayMonth(peak.Date)} · {RequestsText(peak.Requests)}" : "")</div>
+                        </div>
+                        <div class="st-hm-metric">
+                            <div class="st-hm-metric-label">@Localizer["Stats_HeatmapAvgActive"]</div>
+                            <div class="st-hm-metric-value">@StatsModel.FormatInt(Model.AvgActiveTokens)</div>
+                            <div class="st-hm-metric-sub">@Localizer["Stats_HeatmapAvgActiveSub"]</div>
+                        </div>
+                        <div class="st-hm-metric">
+                            <div class="st-hm-metric-label">@Localizer["Stats_HeatmapStreak"]</div>
+                            <div class="st-hm-metric-value">@DaysText(Model.StreakDays)</div>
+                            <div class="st-hm-metric-sub">@Localizer["Stats_HeatmapStreakSub"]</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="ws-panel st-models-panel" aria-labelledby="models-title">
+            <div class="ws-panel-header st-panel-head">
+                <div class="st-panel-head-text">
+                    <span class="st-panel-title" id="models-title">@Localizer["Stats_ByModel"]</span>
+                    <span class="st-panel-sub">@Localizer["Stats_ByModelPeriod", periodLabel]</span>
+                </div>
+                <span class="st-panel-badge">@Localizer["Stats_ModelsCount", Model.Models.Count]</span>
+            </div>
+            <div class="ws-panel-body table-scroll st-table-wrap" style="padding:0">
+                @if (Model.Models.Count == 0)
+                {
+                    <p class="text-muted" style="padding:16px">@Localizer["Stats_NoData"]</p>
+                }
+                else
+                {
+                    <table class="table act-summary-table st-models-table">
+                        <colgroup>
+                            <col class="col-text" /><col class="col-num" /><col class="col-num" /><col class="col-num" /><col class="col-num" /><col class="col-num" />
+                        </colgroup>
+                        <thead>
+                            <tr>
+                                <th>@Localizer["Stats_TooltipColModel"]</th>
+                                <th class="num">@Localizer["Stats_ThRequests"]</th>
+                                <th class="num">@Localizer["Stats_ThInput"]</th>
+                                <th class="num">@Localizer["Stats_ThOutput"]</th>
+                                <th class="num">@Localizer["Stats_ThCache"]</th>
+                                <th class="num">@Localizer["Stats_TooltipColCost"]</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var m in Model.Models)
+                            {
+                                <tr>
+                                    <td><code>@m.ModelId</code></td>
+                                    <td class="num">@StatsModel.FormatInt(m.Requests)</td>
+                                    <td class="num">@StatsModel.FormatInt(m.InputTokens)</td>
+                                    <td class="num">@StatsModel.FormatInt(m.OutputTokens)</td>
+                                    <td class="num">@StatsModel.FormatInt(m.CacheTokens)</td>
+                                    <td class="num">@StatsModel.FormatCost(m.CostUsd)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                }
+            </div>
+        </section>
+
+        <div class="st-hm-templates" hidden>
+            @foreach (var day in Model.HeatmapDays)
+            {
+                <template id="st-day-tpl-@day.Index">
+                    <strong>@Model.FormatDateWithWeekday(day.Date)</strong>
+                    @if (day.HasUsage)
+                    {
+                        <span class="st-tt-line"><span class="st-tt-tokens">@TokensText(day.TotalTokens)</span></span>
+                        <span class="st-tt-line st-tt-summary">@RequestsText(day.Requests) · @StatsModel.FormatCost(day.CostUsd)</span>
+                        <div class="st-tt-models">
+                            <div class="st-tt-models-title">
+                                <span>@Localizer["Stats_TooltipByModel"]</span>
+                                <span class="st-tt-models-count">@ModelsText(day.TooltipModels.Count + day.HiddenModelCount)</span>
+                            </div>
+                            <table class="st-tt-models-table" aria-label="@Localizer["Stats_TooltipByModel"]">
+                                <thead>
+                                    <tr>
+                                        <th scope="col">@Localizer["Stats_TooltipColModel"]</th>
+                                        <th scope="col" class="num">@Localizer["Stats_TooltipColRequests"]</th>
+                                        <th scope="col" class="num">@Localizer["Stats_TooltipColCost"]</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var m in day.TooltipModels)
+                                    {
+                                        <tr>
+                                            <td class="st-tt-model">@m.ModelId</td>
+                                            <td class="num">@StatsModel.FormatInt(m.Requests)</td>
+                                            <td class="num">@StatsModel.FormatCost(m.CostUsd)</td>
+                                        </tr>
+                                    }
+                                    @if (day.HiddenModelCount > 0)
+                                    {
+                                        <tr class="st-tt-models-more">
+                                            <td>@Localizer["Stats_TooltipMoreModels", day.HiddenModelCount] @ModelWord(day.HiddenModelCount)</td>
+                                            <td class="num">@StatsModel.FormatInt(day.HiddenRequests)</td>
+                                            <td class="num">@StatsModel.FormatCost(day.HiddenCostUsd)</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                    else
+                    {
+                        <span class="st-tt-line">@Localizer["Stats_HeatmapNoUsage"]</span>
+                    }
+                </template>
+            }
+        </div>
+
+        <div class="st-hm-tooltip" id="st-hm-tooltip" role="tooltip" hidden></div>
+        <script src="~/js/stats-heatmap.js" asp-append-version="true" defer></script>
+    }
+}

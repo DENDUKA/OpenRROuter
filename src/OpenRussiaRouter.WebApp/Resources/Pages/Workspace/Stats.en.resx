@@ -1,0 +1,215 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <data name="Stats_Title" xml:space="preserve">
+    <value>Statistics</value>
+  </data>
+  <data name="Stats_UserTitle" xml:space="preserve">
+    <value>User Statistics</value>
+  </data>
+  <data name="Stats_Desc" xml:space="preserve">
+    <value>Token usage across all your API keys for the selected period.</value>
+  </data>
+  <data name="Stats_UserDesc" xml:space="preserve">
+    <value>Token usage of {0} for the selected period.</value>
+  </data>
+  <data name="Stats_BackToUsers" xml:space="preserve">
+    <value>← All Users</value>
+  </data>
+  <data name="Stats_AdminViewBadge" xml:space="preserve">
+    <value>Viewing user</value>
+  </data>
+  <data name="Stats_PeriodLabel" xml:space="preserve">
+    <value>Period</value>
+  </data>
+  <data name="Stats_Period1d" xml:space="preserve">
+    <value>1 day</value>
+  </data>
+  <data name="Stats_Period7d" xml:space="preserve">
+    <value>7 days</value>
+  </data>
+  <data name="Stats_Period30d" xml:space="preserve">
+    <value>30 days</value>
+  </data>
+  <data name="Stats_PeriodApply" xml:space="preserve">
+    <value>Show</value>
+  </data>
+  <data name="Stats_TotalTokens" xml:space="preserve">
+    <value>Total tokens</value>
+  </data>
+  <data name="Stats_TotalTokensNote" xml:space="preserve">
+    <value>input + output</value>
+  </data>
+  <data name="Stats_InputTokens" xml:space="preserve">
+    <value>Input tokens</value>
+  </data>
+  <data name="Stats_InputTokensNote" xml:space="preserve">
+    <value>includes cache</value>
+  </data>
+  <data name="Stats_OutputTokens" xml:space="preserve">
+    <value>Output tokens</value>
+  </data>
+  <data name="Stats_OutputTokensNote" xml:space="preserve">
+    <value>model completions</value>
+  </data>
+  <data name="Stats_CacheTokens" xml:space="preserve">
+    <value>Cache tokens</value>
+  </data>
+  <data name="Stats_CacheTokensNote" xml:space="preserve">
+    <value>subset of input</value>
+  </data>
+  <data name="Stats_Requests" xml:space="preserve">
+    <value>Requests</value>
+  </data>
+  <data name="Stats_RequestsNote" xml:space="preserve">
+    <value>for the selected period</value>
+  </data>
+  <data name="Stats_Cost" xml:space="preserve">
+    <value>Cost</value>
+  </data>
+  <data name="Stats_CostNote" xml:space="preserve">
+    <value>charged to balance</value>
+  </data>
+  <data name="Stats_TokenInvariantHint" xml:space="preserve">
+    <value>Cache tokens are included in input tokens and are not counted twice: Total = input + output.</value>
+  </data>
+  <data name="Stats_HeatmapTitle" xml:space="preserve">
+    <value>Token Usage Heatmap</value>
+  </data>
+  <data name="Stats_HeatmapSub" xml:space="preserve">
+    <value>Daily token intensity · last 30 days</value>
+  </data>
+  <data name="Stats_HeatmapLess" xml:space="preserve">
+    <value>Less</value>
+  </data>
+  <data name="Stats_HeatmapMore" xml:space="preserve">
+    <value>More</value>
+  </data>
+  <data name="Stats_HeatmapNoUsage" xml:space="preserve">
+    <value>No usage on this day</value>
+  </data>
+  <data name="Stats_TooltipByModel" xml:space="preserve">
+    <value>By model</value>
+  </data>
+  <data name="Stats_TooltipColModel" xml:space="preserve">
+    <value>Model</value>
+  </data>
+  <data name="Stats_TooltipColRequests" xml:space="preserve">
+    <value>Requests</value>
+  </data>
+  <data name="Stats_TooltipColCost" xml:space="preserve">
+    <value>Cost</value>
+  </data>
+  <data name="Stats_TooltipMoreModels" xml:space="preserve">
+    <value>+{0} more</value>
+  </data>
+  <data name="Stats_HeatmapActiveDays" xml:space="preserve">
+    <value>Active days</value>
+  </data>
+  <data name="Stats_HeatmapPeakDay" xml:space="preserve">
+    <value>Peak day</value>
+  </data>
+  <data name="Stats_HeatmapAvgActive" xml:space="preserve">
+    <value>Avg per active day</value>
+  </data>
+  <data name="Stats_HeatmapStreak" xml:space="preserve">
+    <value>Current streak</value>
+  </data>
+  <data name="Stats_ByModel" xml:space="preserve">
+    <value>By model</value>
+  </data>
+  <data name="Stats_AccessDenied" xml:space="preserve">
+    <value>You do not have permission to view another user's statistics.</value>
+  </data>
+  <data name="Stats_HeatmapSideTitle" xml:space="preserve">
+    <value>Last 30 days</value>
+  </data>
+  <data name="Stats_HeatmapActiveDaysValue" xml:space="preserve">
+    <value>{0} of {1}</value>
+  </data>
+  <data name="Stats_HeatmapActiveDaysSub" xml:space="preserve">
+    <value>days with usage</value>
+  </data>
+  <data name="Stats_HeatmapAvgActiveSub" xml:space="preserve">
+    <value>tokens per active day</value>
+  </data>
+  <data name="Stats_HeatmapStreakSub" xml:space="preserve">
+    <value>in a row, including today</value>
+  </data>
+  <data name="Stats_HeatmapGridAria" xml:space="preserve">
+    <value>Token usage calendar for the last 30 days</value>
+  </data>
+  <data name="Stats_HeatmapLegendAria" xml:space="preserve">
+    <value>Intensity scale</value>
+  </data>
+  <data name="Stats_ByModelPeriod" xml:space="preserve">
+    <value>For {0}</value>
+  </data>
+  <data name="Stats_ModelsCount" xml:space="preserve">
+    <value>Models: {0}</value>
+  </data>
+  <data name="Stats_ThRequests" xml:space="preserve">
+    <value>Requests</value>
+  </data>
+  <data name="Stats_ThInput" xml:space="preserve">
+    <value>Input</value>
+  </data>
+  <data name="Stats_ThOutput" xml:space="preserve">
+    <value>Output</value>
+  </data>
+  <data name="Stats_ThCache" xml:space="preserve">
+    <value>Cache</value>
+  </data>
+  <data name="Stats_NoData" xml:space="preserve">
+    <value>No data for the selected period.</value>
+  </data>
+  <data name="Stats_LoadFailed" xml:space="preserve">
+    <value>Failed to load statistics: {0}</value>
+  </data>
+  <data name="Stats_UserNotFound" xml:space="preserve">
+    <value>User not found.</value>
+  </data>
+  <data name="Stats_GoToMyStats" xml:space="preserve">
+    <value>Go to my statistics</value>
+  </data>
+  <data name="Stats_TokenForms" xml:space="preserve">
+    <value>token,tokens,tokens</value>
+  </data>
+  <data name="Stats_RequestForms" xml:space="preserve">
+    <value>request,requests,requests</value>
+  </data>
+  <data name="Stats_ModelForms" xml:space="preserve">
+    <value>model,models,models</value>
+  </data>
+  <data name="Stats_DayForms" xml:space="preserve">
+    <value>day,days,days</value>
+  </data>
+</root>

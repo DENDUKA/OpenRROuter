@@ -182,6 +182,9 @@ public sealed class GrpcBillingServiceIntegrationTests
         // No metadata - read methods stay open.
         var models = await client.ListPublicModelsAsync(new ListPublicModelsRequest());
         Assert.NotNull(models);
+        var stats = await client.GetUserUsageStatsAsync(new GetUserUsageStatsRequest { UserId = "user-1" });
+        Assert.Equal(0, stats.TotalRequests);
+        Assert.Empty(stats.DailyBuckets);
     }
 
     private static WebApplicationFactory<Program> BuildFactory(Action<ServiceAuthOptions>? configureAuth = null)

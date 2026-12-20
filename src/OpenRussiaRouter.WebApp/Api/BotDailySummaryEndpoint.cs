@@ -1,5 +1,3 @@
-using System.Security.Cryptography;
-using System.Text;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -29,16 +27,11 @@ public static class BotDailySummaryEndpoint
         CancellationToken ct)
     {
         var logger = loggerFactory.CreateLogger("BotDailySummaryEndpoint");
-        var settings = botSettings.Value;
 
-        if (string.IsNullOrWhiteSpace(settings.AuthToken))
+        var authFailure = BotEndpointAuth.Authorize(http, botSettings.Value);
+        if (authFailure is not null)
         {
-            return Results.Json(new { error = "service_unavailable" }, statusCode: StatusCodes.Status503ServiceUnavailable);
-        }
-
-        if (!IsAuthorized(http, settings.AuthToken))
-        {
-            return Results.Json(new { error = "unauthorized" }, statusCode: StatusCodes.Status401Unauthorized);
+            return authFailure;
         }
 
         var sinceUtc = DateTimeOffset.UtcNow.AddHours(-24);
@@ -108,18 +101,6 @@ public static class BotDailySummaryEndpoint
             clientsUsage,
             registeredUsers
         });
-    }
-
-    private static bool IsAuthorized(HttpContext http, string expectedToken)
-    {
-        var header = http.Request.Headers.Authorization.ToString();
-        var expectedBearer = $"Bearer {expectedToken}";
-        var altToken = http.Request.Headers["X-Bot-Token"].ToString();
-
-        return (header.Length > 0 && CryptographicOperations.FixedTimeEquals(
-                    Encoding.UTF8.GetBytes(header), Encoding.UTF8.GetBytes(expectedBearer)))
-               || (altToken.Length > 0 && CryptographicOperations.FixedTimeEquals(
-                   Encoding.UTF8.GetBytes(altToken), Encoding.UTF8.GetBytes(expectedToken)));
     }
 
     private static List<object> BuildClientsUsage(

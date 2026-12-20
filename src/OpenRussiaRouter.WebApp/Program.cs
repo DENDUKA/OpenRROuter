@@ -655,6 +655,9 @@ AlertWebhookEndpoint.Map(app);
 // Support Telegram bot: morning business digest (registrations, payments, active users).
 BotDailySummaryEndpoint.Map(app);
 
+// Support Telegram bot alerts: router node list and per-node provider quota summary.
+BotNodesEndpoint.Map(app);
+
 // Dynamic XML sitemap for search engines: static indexable pages + enabled models,
 // active providers, published tools. Absolute base URL comes from SiteBaseUrlResolver
 // (canonical site origin, never the admin-configured API base).

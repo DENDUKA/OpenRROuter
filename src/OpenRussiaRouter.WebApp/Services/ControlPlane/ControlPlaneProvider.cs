@@ -6,13 +6,13 @@ namespace OpenRussiaRouter.WebApp.Services.ControlPlane;
 public class ControlPlaneProvider(
     ControlGrpc.RouterControlPlaneClient client)
 {
-    public async Task<IReadOnlyList<RouterNodeInfo>> ListRouterNodesAsync(CancellationToken cancellationToken = default)
+    public virtual async Task<IReadOnlyList<RouterNodeInfo>> ListRouterNodesAsync(CancellationToken cancellationToken = default)
     {
         var response = await client.ListRouterNodesForInternalConsumersAsync(new ListRouterNodesRequest(), cancellationToken: cancellationToken);
         return response.Nodes.Select(MapAdminNode).ToList();
     }
 
-    public async Task<RouterNodeDetails> GetRouterNodeDetailsAsync(
+    public virtual async Task<RouterNodeDetails> GetRouterNodeDetailsAsync(
         string nodeId,
         bool includeInactiveProviders = true,
         CancellationToken cancellationToken = default)
@@ -25,7 +25,7 @@ public class ControlPlaneProvider(
 
         if (!string.IsNullOrWhiteSpace(response.ErrorCode))
         {
-            throw new InvalidOperationException($"GetRouterNodeDetails failed: {response.ErrorCode}");
+            throw new ControlPlaneProviderException("GetRouterNodeDetails", response.ErrorCode);
         }
 
         return new RouterNodeDetails(

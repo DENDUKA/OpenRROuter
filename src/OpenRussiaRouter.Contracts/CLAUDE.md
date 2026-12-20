@@ -61,6 +61,7 @@
 - **теги** — `ListTags`, `UpsertTag`, `DeleteTag`;
 - **баланс и ручные начисления** — `GetBalance`, `CreateVirtualTopUp`, `ListTopUps`, `ListAllTopUps`;
 - **usage / активность / аномалии** — `ListUsage`, `ListActivityByToken`, `GetActivitySummary`, `ListBillingAnomalies`, `ListAdminRequests`, `GetAdminRequestsSummary`;
+- **личная статистика пользователя** — читающий `GetUserUsageStats` (`GetUserUsageStatsRequest`/`GetUserUsageStatsResponse`, `DailyTokenUsageBucket`, `DailyModelUsage`): сводка и `models` по summary-окну, дневные UTC-бакеты с разбивкой по моделям по heatmap-окну; деньги — invariant-строками, границы окон включительно; s2s-политики не имеет. Аддитивное расширение `billing.proto` для `/workspace/stats`;
 - **платежи и FX** — `GetFxQuote`, `CreatePayment`, `AttachProviderRef`, `ConfirmPaymentByProvider`, `ApplyPaymentEvent`, `GetPayment` (возвращает `PaymentRecord` напрямую, без обёртки-Response), `ListPayments`, `AcquireStalePayments`;
 - **промо и настройки платформы** — `GrantStartBalance`, `HasUserHadPaidTopUp`, `GetPromotionSettings`, `GrantFirstTopUpBonus`, `Get/SetPlatformSetting`.
 

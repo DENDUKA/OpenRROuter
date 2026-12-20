@@ -105,6 +105,14 @@ singleton `FxQuoteService` (named HTTP-клиент `BillingFx`) и hosted-се�
 - **Platform settings**: `GetPlatformSettingAsync`/`SetPlatformSettingAsync` — generic key/value.
   Промо-настройки читаются gRPC-методом `GetPromotionSettings` прямо по ключам
   `promotions.start_balance.enabled|amount_usd`, `promotions.first_top_up.enabled|percent`.
+- **Личная статистика пользователя**:
+  `GetUserUsageStatsAsync(userId, summaryFromUtc, summaryToUtc, heatmapFromUtc, heatmapToUtc)` —
+  агрегация `billing.usage_records` по `user_id` (без списка ключей, поэтому учитываются
+  удалённые/отключённые ключи). Summary-окно даёт итоги и разбивку `models`, heatmap-окно —
+  дневные `daily_buckets` по календарной дате UTC (`YYYY-MM-DD`) с разбивкой по моделям внутри
+  дня; обе границы окон включительно. PG-реализация делает три SELECT одним `QueryMultipleAsync`
+  по индексу `ix_billing_usage_records_user_created_request`; новых SQL-миграций нет. Метод есть
+  и в PG-, и в in-memory-репозитории.
 - Листинги активности/usage/аномалий/admin-записей — с фильтрами по apiKeyIds, датам, моделям,
   провайдерам, нодам и аккаунтам (`GetAdminUsageRecordsAsync` / `GetAdminUsageSummaryAsync`).
 
@@ -144,17 +152,24 @@ singleton `FxQuoteService` (named HTTP-клиент `BillingFx`) и hosted-се�
 
 ## s2s-аутентификация мутирующих RPC
 
-[ServiceAuthInterceptor.cs](Infrastructure/Auth/ServiceAuthInterceptor.cs) вешается на **все**
-gRPC-вызовы, но проверяет лишь список мутирующих методов, **зашитый в коде** (`ProtectedMethods`):
-`RecordUsage`, `CreateVirtualTopUp`, `UpsertApiKeyLimitSettings`, `UpsertModelPrice`, `UpsertTag`,
-`DeleteTag`, `CreatePayment`, `AttachProviderRef`, `ConfirmPaymentByProvider`, `ApplyPaymentEvent`,
-`AcquireStalePayments`, `UpsertModelProvider`, `DeleteModelProvider`,
-**`GrantStartBalance`, `GrantFirstTopUpBonus`, `SetPlatformSetting`** (последние три — «печатает
-деньги»/правит настройки; T-002), а также SUB-002 — `IngestSubscriptionUsage`,
-`RecordQuotaSnapshots`, `SaveUsageWatermark` (caller `collector`) и `UpsertSubscription`
-(caller `webappadmin`). Читающие методы (`GetBalance`, `ListPublicModels`, `GetFxQuote`,
-`HasUserHadPaidTopUp`, `GetPromotionSettings`, **`ListSubscriptions`, `GetUsageWatermark`**, …)
-открыты намеренно. Клиент присылает
+[ServiceAuthInterceptor.cs](../OpenRussiaRouter.BuildingBlocks/Grpc/ServiceAuthInterceptor.cs)
+вешается на **все** gRPC-вызовы, но проверяет лишь список мутирующих методов, **зашитый в коде**
+в `Startup.ProtectedBillingMethods` (`Startup.cs`) и переданный в
+`ServiceAuthServerOptions.ProtectedMethods`:
+`RecordUsage`, `CreateVirtualTopUp`, `UpsertApiKeyLimitSettings`, `UpsertModelPrice`,
+`UpsertModels`, `UpsertTag`, `DeleteTag`, `CreatePayment`, `AttachProviderRef`,
+`ConfirmPaymentByProvider`, `ApplyPaymentEvent`, `AcquireStalePayments`, `UpsertModelProvider`,
+`DeleteModelProvider`, **`GrantStartBalance`, `GrantFirstTopUpBonus`, `SetPlatformSetting`**
+(последние три — «печатает деньги»/правит настройки; T-002), а также SUB-002 —
+`IngestSubscriptionUsage`, `RecordQuotaSnapshots`, `SaveUsageWatermark` (caller `collector`) и
+`UpsertSubscription` (caller `webappadmin`). Читающие методы (`GetBalance`, `ListPublicModels`,
+`GetFxQuote`, `HasUserHadPaidTopUp`, `GetPromotionSettings`, **`ListSubscriptions`,
+`GetUsageWatermark`, `GetUserUsageStats`**, …) открыты намеренно. `GetUserUsageStats` —
+читающий RPC для `/workspace/stats`: он намеренно не входит ни в `ProtectedBillingMethods`, ни в
+`ServiceAuth:MethodPolicies` (границу «свой `userId` или администратор» держит WebApp).
+`ServiceAuthPolicyCoverageTests` не пропустит политику для незащищённого метода, а
+integration-тест читает `GetUserUsageStats` без s2s-заголовков; добавлять его в защищённые «на
+всякий случай» не нужно. Клиент присылает
 `x-orr-caller` + `x-orr-s2s-token`; токен ищется в `ServiceAuth:Tokens` и сравнивается
 constant-time, затем caller проверяется по `ServiceAuth:MethodPolicies[method]`. Отсутствующая
 политика для защищённого метода — **fail closed** (`Unauthenticated`,
@@ -233,12 +248,14 @@ model … on the server») при живой квоте ~99%: запрос ви�
   `.csproj` — проект на `Microsoft.NET.Sdk`, а не `Sdk.Web`. Уберёшь — в образе не окажется
   `ServiceAuth`, и `RecordUsage` начнёт падать с `missing_method_policy` (это уже случалось,
   см. комментарий в csproj).
-- **Новый мутирующий RPC = четыре правки**: `.proto`, `ProtectedMethods` в интерцепторе,
-  `MethodPolicies` во всех окружениях (appsettings + compose/kustomize env — но окружения
-  переопределяют только `Tokens`, политики берутся из `appsettings.json`), и Theory-кейс в
-  `GrpcBillingServiceIntegrationTests` (чтобы protection проверялся на CI). Пропустишь третье —
-  метод закроется наглухо (`missing_method_policy`); забудешь второй — метод останется открытым.
-  Регистрация нового RPC, пишущего деньги или настройки, **должна** попасть в `ProtectedMethods`.
+- **Новый мутирующий RPC = четыре правки**: `.proto`, `ProtectedBillingMethods` в
+  `Startup.cs`, `MethodPolicies` во всех окружениях (appsettings + compose/kustomize env — но
+  окружения переопределяют только `Tokens`, политики берутся из `appsettings.json`), и
+  Theory-кейс в `GrpcBillingServiceIntegrationTests` (чтобы protection проверялся на CI).
+  Пропустишь третье — метод закроется наглухо (`missing_method_policy`); забудешь второй —
+  метод останется открытым. Регистрация нового RPC, пишущего деньги или настройки, **должна**
+  попасть в `ProtectedBillingMethods`. Читающий RPC (`GetUserUsageStats`, `ListSubscriptions` и
+  т.п.) в список и политики не добавляется.
 - **`ServiceAuthStartupGuard` падает вне `Development` при пустом `apigateway`/`webappadmin`
   токене** (T-003). Шитый `appsettings.json` держит оба токена пустыми — это намеренно, секреты
   приходят только env. `ServiceAuthPolicyCoverageTests` (`NoPolicyTargetsAnUnprotectedMethod` +

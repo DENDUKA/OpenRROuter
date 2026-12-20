@@ -505,7 +505,7 @@ Keyset-курсор `"{createdAtUtc:O}|{id}"` (`ParseCursor`), размер из
 
 #### gRPC API (billing.proto)
 
-Hot-path: `CheckBalanceAndModel`, `RecordUsage`. UI: `ListPublicModels`, `GetBalance`, `CreateVirtualTopUp`, `ListUsage`, `ListBillingAnomalies`, `UpsertModelPrice`. Админ: `ListActivityByToken`, `GetActivitySummary`, `ListTopUps`, `ListAdminRequests`. Теги: `ListTags/UpsertTag/DeleteTag`. Платежи: `CreatePayment`, `AttachProviderRef`, `ConfirmPaymentByProvider`, `ApplyPaymentEvent`, `GetPayment`, `ListPayments`, `AcquireStalePayments`. Лимиты: `GetApiKeyLimitSettings`, `UpsertApiKeyLimitSettings`, `ListApiKeyLimitSummaries`. Platform settings: `GetPlatformSetting`, `SetPlatformSetting`. FX: `GetFxQuote`.
+Hot-path: `CheckBalanceAndModel`, `RecordUsage`. UI: `ListPublicModels`, `GetBalance`, `CreateVirtualTopUp`, `ListUsage`, `ListBillingAnomalies`, `UpsertModelPrice`, читающий `GetUserUsageStats` (личная статистика `/workspace/stats`, без s2s-политики). Админ: `ListActivityByToken`, `GetActivitySummary`, `ListTopUps`, `ListAdminRequests`. Теги: `ListTags/UpsertTag/DeleteTag`. Платежи: `CreatePayment`, `AttachProviderRef`, `ConfirmPaymentByProvider`, `ApplyPaymentEvent`, `GetPayment`, `ListPayments`, `AcquireStalePayments`. Лимиты: `GetApiKeyLimitSettings`, `UpsertApiKeyLimitSettings`, `ListApiKeyLimitSummaries`. Platform settings: `GetPlatformSetting`, `SetPlatformSetting`. FX: `GetFxQuote`.
 
 ---
 
@@ -735,6 +735,7 @@ src/OpenRussiaRouter.WebApp/
 - `/workspace/activity` — usage records
 - `/workspace/credits` — баланс + история пополнений
 - `/workspace/settings` — display currency, язык, смена пароля
+- `/workspace/stats`, `/workspace/stats/{userId}` — личная статистика пользователя (heatmap 30 дней UTC, сводка и разбивка по моделям; чужой `userId` — только администратор)
 - `/workspace/paymentsuccess` — post-payment redirect
 
 `/` — публичный лендинг, а не обзор баланса.

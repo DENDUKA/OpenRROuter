@@ -93,7 +93,7 @@ ASP.NET Core **Razor Pages** (не Blazor) — публичный сайт, ка
 | `Email/` | Очередь + воркер + два транспорта (SMTP/Brevo API), шаблоны, рассылки |
 | `Resources/` | `.ru.resx`/`.en.resx`: `SharedResource` + per-page ресурсы, путь зеркалит путь страницы (`Resources/Pages/Workspace/Credits.*.resx`) |
 | `Support/` | `SupportSettings` (секция `Support`) + канал Telegram-бота (BOT-001): `SupportBotSettings`, `SupportBotEvent`/`SupportBotEventQueue`, `SupportBotNotifier`, `SupportBotEventWorker` |
-| `wwwroot/` | `app.css`, локальный `bootstrap/`, `favicon.png`, `icons/`, `js/tool-editor.js`, `robots.txt`, `og-image.png` (OG-баннер 1200×630). Своего фронтенд-билда нет, CDN не используется |
+| `wwwroot/` | `app.css` + его минифицированная копия `app.min.css` (layout подключает только вторую — править согласованно), локальный `bootstrap/`, `favicon.png`, `icons/`, `js/tool-editor.js`, `js/stats-heatmap.js`, `robots.txt`, `og-image.png` (OG-баннер 1200×630). Своего фронтенд-билда нет, CDN не используется |
 
 ## Карта маршрутов
 
@@ -105,13 +105,66 @@ PascalCase-путь файла. Источник истины — директи
 |---|---|
 | Публичные | `/` (лендинг, `Pages/Index`), `/models`, `/models/{provider}/{slug}`, `/providers`, `/providers/{id}`, `/tools`, `/tools/{id}`, `/docs`, `/support`, `/legal/offer`, `/legal/privacy`, `/error` |
 | Аутентификация | `/login`, `/signup` → `/verify-email`, `/forgot-password` → `/reset-password`, `/invite/{token}`, `/logout`, `/login/externalcallback` |
-| Кабинет (`[Authorize]`) | `/workspace` (редирект на `/workspace/apikeys`), `/workspace/apikeys`, `/workspace/apikeys/limits`, `/workspace/activity`, `/workspace/credits`, `/workspace/paymentsuccess`, `/workspace/settings` |
+| Кабинет (`[Authorize]`) | `/workspace` (редирект на `/workspace/apikeys`), `/workspace/apikeys`, `/workspace/apikeys/limits`, `/workspace/activity`, `/workspace/credits`, `/workspace/paymentsuccess`, `/workspace/settings`, `/workspace/stats`, `/workspace/stats/{userId}` |
 | Админка (`[Authorize(Roles = "Admin")]`) | `/admin`, `/admin/users`, `/admin/users/{userId}/edit`, `/admin/topups`, `/admin/models`, `/admin/models/sync`, `/admin/models/prices`, `/admin/tags`, `/admin/providers`, `/admin/tools`, `/admin/tools/edit/{id?}`, `/admin/nodes`, `/admin/nodes/{nodeId}`, `/admin/nodes/{nodeId}/edit`, `/admin/nodes/{nodeId}/provider-limits`, `/admin/subscriptions`, `/admin/anomalies`, `/admin/requests`, `/admin/broadcast`, `/admin/gatewaytest` |
 | Платежи | `/pay/mock/{paymentId}` (dev-заглушка, `[Authorize]`), `POST /workspace/credits/yandexpay/checkout` (admin-only, JSON), `POST /v1/webhook` (Yandex Pay JWT ES256, анонимный) |
 | Контроллеры | `POST /preferences/currency` (`[Authorize]`), `POST /preferences/language` (анонимно, ставит culture-cookie), `GET /providers/logo/{id}`, `GET /tools/logo/{id}` (фолбэк — монограмма), `GET /tools/image/{id:guid}`, `GET /admin/providers/logo/{id}`, `POST /admin/gatewaytest/stream` (SSE) |
 | Служебные | `POST /webhook/{provider}`, `POST /internal/alerts/grafana`, `GET /internal/bot/daily-summary`, `GET /internal/bot/nodes`, `GET /internal/bot/nodes/{nodeId}/provider-quotas`, `GET /health`, `GET /sitemap.xml` (динамический XML-sitemap, `Api/SitemapEndpoint.cs`), OTel-эндпоинты |
 
 Все POST-контроллеры под `[ValidateAntiForgeryToken]`.
+
+### Личная статистика (`/workspace/stats`)
+
+`Pages/Workspace/Stats.cshtml` (`@page "/workspace/stats/{userId?}"`, `[Authorize]`, `_WorkspaceLayout`)
+показывает статистику по `BillingService.GetUserUsageStats`. Ссылки на неё есть в меню
+пользователя (`_Layout`, «Моя статистика»), в боковом меню кабинета (`_WorkspaceLayout` — пункт
+активен и на `/workspace/stats/{userId}`) и в списке `/admin/users` (email пользователя ведёт на
+`/workspace/stats/{userId}`).
+
+- **Доступ.** Свой `userId` или пустой сегмент — статистика владельца. Администратор может
+  открыть существующего пользователя: `AuthProvider.GetUserAsync` подтверждает существование,
+  для известного рендерится режим просмотра с плашкой и ссылкой назад, для неизвестного —
+  `Response.StatusCode = 404` и штатный HTML-блок «не найден» (глобального `UseStatusCodePages`
+  нет, голый `NotFound()` не используется). Чужой не-админ получает `Response.StatusCode = 403`
+  с сообщением на странице и **без редиректа**: `Forbid()` в WebApp уводит на
+  `AccessDeniedPath = "/Login"`, то есть залогиненный пользователь увидел бы форму входа вместо
+  честного 403. Гость без cookie до страницы не доходит — `[Authorize]` отправляет его на
+  `/Login` штатным challenge. Ошибки Auth/Billing перехватываются и показываются алертом, а не 500.
+- **Периоды и окна.** `?period=1d|7d|30d` (дефолт `30d`, неизвестное значение нормализуется в
+  `30d`) задаёт окно сводки и таблицы «По моделям»: `now − 24 ч` / `7 сут` / `30 сут` до `now`
+  UTC, границы включительно. Heatmap от периода не зависит — всегда последние 30 календарных
+  дней UTC включая сегодня, от `00:00 UTC` первого дня до `now`; сетка раскладывается по
+  неделям Пн–Вс. Смена периода — GET-форма, без клиентского роутинга.
+- **Контракт `GetUserUsageStats`.** Читающий RPC в `billing.proto`: запрос
+  `GetUserUsageStatsRequest{user_id, summary_from_utc, summary_to_utc, heatmap_from_utc,
+  heatmap_to_utc}` (ISO-8601 round-trip строки, оба окна с включительными границами), ответ
+  `GetUserUsageStatsResponse{total_requests, total_input_tokens, total_output_tokens,
+  total_cache_tokens, total_cost_usd, models, daily_buckets}`. `models` — существующий
+  `ActivityModelSummary` за summary-окно; `daily_buckets` — `DailyTokenUsageBucket` на каждую
+  календарную дату UTC (`YYYY-MM-DD`) с `DailyModelUsage models` внутри (отсортированы по
+  `cost_usd` desc, `requests` desc, `model_id`). Деньги — invariant-строки. Пустой `user_id`
+  даёт пустой ответ; при отсутствии границ Billing подставляет `UnixEpoch`/`UtcNow`, а
+  heatmap-границы наследуют summary-границы.
+- **Агрегация по `user_id`, а не по ключам.** Источник — `billing.usage_records`, фильтр
+  `where user_id = @UserId`; список `api_key_ids` не собирается, поэтому в статистику попадает
+  расход по удалённым и отключённым API-ключам. Три SQL-запроса (итоги, модели за summary-окно,
+  дневные модели за heatmap-окно) выполняются одним `QueryMultipleAsync`; дневная группировка —
+  `(created_at_utc AT TIME ZONE 'UTC')::date`. Все три фильтруют по `(user_id, created_at_utc)`
+  и укладываются в существующий индекс `ix_billing_usage_records_user_created_request` — новых
+  SQL-миграций нет.
+- **Инвариант токенов.** Как в
+  [`TokenUsage`](../OpenRussiaRouter.BuildingBlocks/Usage/TokenUsage.cs): `CacheTokens` —
+  подмножество `InputTokens`, поэтому `Total = Input + Output`, кэш повторно не прибавляется.
+  Это же закреплено в `UserUsageStatsInfo`, `StatsModel.TotalTokens` и
+  `HeatmapDayView.TotalTokens`. Не суммировать input + output + cache на странице.
+- **Heatmap-тултип без inline-скриптов.** Данные каждого дня — в серверных `<template
+  id="st-day-tpl-{index}">`; `wwwroot/js/stats-heatmap.js` (подключается с `defer`; inline-JS
+  избегается из-за CSP) показывает тултип по hover/focus/click, держит его в границах viewport и
+  скрывает по Escape, клику вне клетки, scroll/resize. Hover слушается через
+  `pointerenter`/`pointerleave` с игнором `pointerType === 'touch'` (фолбэк
+  `mouseenter`/`mouseleave`): синтетический `mouseleave` после тапа не должен закрывать
+  тултип, касание открывает его через `focus`/`click`. В тултипе до 8 моделей дня + агрегированная
+  строка «ещё N».
 
 **`/models/{provider}/{slug}` — не «id, разрезанный по слэшу».** Публичный id модели этому шаблону
 не подчиняется: в каталоге живут и голые id (`claude-opus-4-8`, `GPT-5.5`), и префиксные
@@ -598,6 +651,10 @@ BillingService своей котировкой.
 - **Только gRPC/HTTP-клиенты** — доменной БД у WebApp нет, вся логика в backend-сервисах.
   Единственное прямое подключение к Postgres — аналитический синк (`analytics.events`);
   для доменных данных так делать нельзя.
+- **`app.css` и `app.min.css` меняются согласованно.** `_Layout` подключает только
+  `~/app.min.css` (`asp-append-version`), а сборки/минификатора в проекте нет: `app.css` —
+  исходник, `app.min.css` — вручную поддерживаемая минифицированная копия. Новые классы и
+  исправления добавляй в оба файла, иначе в браузере изменится только один из них.
 - **Новая строка UI = две `.resx`** (`.ru.resx` + `.en.resx`) в пути, зеркалящем путь страницы,
   иначе на второй культуре останется ключ. Новый маршрут — не забыть ссылку в соответствующем
   layout'е и что кебаб-кейс сам не появится (нужна директива `@page "..."`).

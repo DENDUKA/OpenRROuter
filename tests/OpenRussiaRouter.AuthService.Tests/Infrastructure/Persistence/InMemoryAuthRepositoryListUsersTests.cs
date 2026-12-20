@@ -23,6 +23,26 @@ public sealed class InMemoryAuthRepositoryListUsersTests
         withEmptyCursor.HasMore.Should().Be(withoutCursor.HasMore);
     }
 
+    [Fact]
+    public async Task ListUsersAsync_NonEmptyCursor_ReturnsFollowingPagesWithoutGapsOrDuplicates()
+    {
+        var repository = new InMemoryAuthRepository();
+        var createdAt = DateTimeOffset.UtcNow;
+        await AddUserAsync(repository, "z-user", "z-user@example.com", createdAt);
+        await AddUserAsync(repository, "a-user", "a-user@example.com", createdAt.AddMinutes(1));
+        await AddUserAsync(repository, "m-user", "m-user@example.com", createdAt.AddMinutes(2));
+
+        var firstPage = await repository.ListUsersAsync(limit: 2);
+        var secondPage = await repository.ListUsersAsync(limit: 2, afterUserId: firstPage.Items.Last().Id);
+
+        firstPage.Items.Select(user => user.Id).Should().Equal("m-user", "a-user");
+        firstPage.HasMore.Should().BeTrue();
+        secondPage.Items.Select(user => user.Id).Should().Equal("z-user");
+        secondPage.HasMore.Should().BeFalse();
+        firstPage.Items.Concat(secondPage.Items).Select(user => user.Id)
+            .Should().OnlyHaveUniqueItems().And.Equal("m-user", "a-user", "z-user");
+    }
+
     private static async Task AddUserAsync(
         InMemoryAuthRepository repository,
         string id,

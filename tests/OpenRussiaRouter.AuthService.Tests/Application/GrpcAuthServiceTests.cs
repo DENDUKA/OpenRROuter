@@ -1,6 +1,8 @@
 using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using OpenRussiaRouter.AuthService.Application.Services;
+using OpenRussiaRouter.AuthService.Domain.Entities;
+using OpenRussiaRouter.AuthService.Domain.Enums;
 using OpenRussiaRouter.AuthService.Infrastructure.Grpc;
 using OpenRussiaRouter.AuthService.Infrastructure.Repository;
 using OpenRussiaRouter.AuthService.Infrastructure.Security;
@@ -263,6 +265,87 @@ public sealed class GrpcAuthServiceTests
 
         response.Keys.Should().HaveCount(1);
         response.Keys[0].RawKey.Should().Be("sk-or-1234567890abcdef");
+    }
+
+    [Fact]
+    public async Task ListUsers_EmptyCursorWithPageSize_ReturnsFirstPageAndLegacyRequestStillWorks()
+    {
+        var (service, repo) = CreateServiceWithSharedRepo();
+        var baseTime = new DateTimeOffset(2026, 12, 20, 12, 0, 0, TimeSpan.Zero);
+        await SeedUserAsync(repo, "u-oldest", baseTime);
+        await SeedUserAsync(repo, "u-middle", baseTime.AddMinutes(1));
+        await SeedUserAsync(repo, "u-newest", baseTime.AddMinutes(2));
+
+        // WebApp first page: ListUsersRequest { AfterUserId = "", PageSize = 100 }.
+        var webAppFirstPage = await service.ListUsers(
+            new ListUsersRequest { AfterUserId = "", PageSize = 2 },
+            context: null!);
+        var pageSizeOnly = await service.ListUsers(
+            new ListUsersRequest { PageSize = 2 },
+            context: null!);
+        var legacy = await service.ListUsers(new ListUsersRequest(), context: null!);
+
+        webAppFirstPage.Users.Select(u => u.Id).Should().Equal("u-newest", "u-middle");
+        webAppFirstPage.HasMore.Should().BeTrue();
+        pageSizeOnly.Users.Select(u => u.Id).Should().Equal(webAppFirstPage.Users.Select(u => u.Id));
+        pageSizeOnly.HasMore.Should().Be(webAppFirstPage.HasMore);
+        legacy.Users.Select(u => u.Id).Should().Equal("u-newest", "u-middle", "u-oldest");
+        legacy.HasMore.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task ListUsers_NonEmptyCursor_ReturnsNextPagesWithoutGapsOrDuplicates()
+    {
+        var (service, repo) = CreateServiceWithSharedRepo();
+        var baseTime = new DateTimeOffset(2026, 12, 20, 12, 0, 0, TimeSpan.Zero);
+        for (var i = 0; i < 5; i++)
+        {
+            await SeedUserAsync(repo, $"u-{i}", $"u-{i}@example.com", baseTime.AddMinutes(i));
+        }
+
+        var first = await service.ListUsers(
+            new ListUsersRequest { AfterUserId = "", PageSize = 2 },
+            context: null!);
+        var second = await service.ListUsers(
+            new ListUsersRequest { AfterUserId = first.Users[first.Users.Count - 1].Id, PageSize = 2 },
+            context: null!);
+        var third = await service.ListUsers(
+            new ListUsersRequest { AfterUserId = second.Users[second.Users.Count - 1].Id, PageSize = 2 },
+            context: null!);
+
+        first.Users.Select(u => u.Id).Should().Equal("u-4", "u-3");
+        first.HasMore.Should().BeTrue();
+        second.Users.Select(u => u.Id).Should().Equal("u-2", "u-1");
+        second.HasMore.Should().BeTrue();
+        third.Users.Select(u => u.Id).Should().Equal("u-0");
+        third.HasMore.Should().BeFalse();
+        first.Users.Concat(second.Users).Concat(third.Users).Select(u => u.Id)
+            .Should().OnlyHaveUniqueItems().And.Equal("u-4", "u-3", "u-2", "u-1", "u-0");
+    }
+
+    private static async Task SeedUserAsync(
+        InMemoryAuthRepository repository,
+        string id,
+        DateTimeOffset createdAt) =>
+        await SeedUserAsync(repository, id, $"{id}@example.com", createdAt);
+
+    private static async Task SeedUserAsync(
+        InMemoryAuthRepository repository,
+        string id,
+        string email,
+        DateTimeOffset createdAt)
+    {
+        var user = new UserAccount(id, email, UserRole.User, null, createdAt);
+        var invite = new Invite(
+            $"invite-{id}",
+            email,
+            UserRole.User,
+            $"token-{id}",
+            createdAt.AddDays(1),
+            "admin-1",
+            createdAt);
+        invite.MarkUsed(createdAt);
+        await repository.AddUserAndMarkInviteUsedAsync(user, invite);
     }
 
     private sealed class StubValidator(ValidateApiKeyResult result) : IAuthApiKeyValidator

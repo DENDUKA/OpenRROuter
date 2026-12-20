@@ -45,6 +45,33 @@ public sealed class AuthRepositoryPostgresTests
 
     [Fact]
     [Trait("Category", "PostgreSQL")]
+    public async Task ListUsersAsync_EmptyCursor_ReturnsFirstPageLikeNull()
+    {
+        await using var database = await PostgresTestDatabase.StartAsync();
+        if (database is null)
+        {
+            return;
+        }
+
+        database.ApplyAuthMigration();
+        database.TruncateAuth();
+        var repository = new AuthRepository(new AuthDbConnectionFactory(database.ConnectionString));
+        var createdAt = DateTimeOffset.UtcNow;
+        await AddUserAsync(repository, new UserAccount("empty-cursor-1", "empty-cursor-1@example.com", UserRole.User, null, createdAt));
+        await AddUserAsync(repository, new UserAccount("empty-cursor-2", "empty-cursor-2@example.com", UserRole.User, null, createdAt.AddMinutes(1)));
+
+        // WebApp passes AfterUserId = "" (proto default) for the first page. It must behave
+        // like an absent cursor instead of running the tuple comparison against a missing row.
+        var withoutCursor = await repository.ListUsersAsync(limit: 1);
+        var withEmptyCursor = await repository.ListUsersAsync(limit: 1, afterUserId: "");
+
+        withEmptyCursor.Items.Select(user => user.Id).Should().Equal("empty-cursor-2");
+        withEmptyCursor.Items.Select(user => user.Id).Should().Equal(withoutCursor.Items.Select(user => user.Id));
+        withEmptyCursor.HasMore.Should().Be(withoutCursor.HasMore);
+    }
+
+    [Fact]
+    [Trait("Category", "PostgreSQL")]
     public async Task ListApiKeysAsync_UsesCreatedAtAndIdAsTheCursorKey()
     {
         await using var database = await PostgresTestDatabase.StartAsync();

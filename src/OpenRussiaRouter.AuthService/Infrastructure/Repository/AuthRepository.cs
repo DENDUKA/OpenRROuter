@@ -104,7 +104,7 @@ public sealed class AuthRepository(IAuthDbConnectionFactory connectionFactory) :
         var parameters = new DynamicParameters();
         parameters.Add("Limit", limit + 1);
         var afterCondition = "";
-        if (afterUserId != null)
+        if (!string.IsNullOrEmpty(afterUserId))
         {
             afterCondition = " where row(created_at_utc, id) < (select created_at_utc, id from auth.users where id = @AfterUserId) ";
             parameters.Add("AfterUserId", afterUserId);

@@ -53,7 +53,7 @@ public sealed class InMemoryAuthRepository : IAuthRepository
         {
             var query = _users.Values.OrderByDescending(u => u.CreatedAtUtc).AsEnumerable();
             
-            if (afterUserId != null)
+            if (!string.IsNullOrEmpty(afterUserId))
             {
                 var user = _users.GetValueOrDefault(afterUserId);
                 if (user != null)

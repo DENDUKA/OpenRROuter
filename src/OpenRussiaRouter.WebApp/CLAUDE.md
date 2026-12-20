@@ -67,7 +67,8 @@ ASP.NET Core **Razor Pages** (не Blazor) — публичный сайт, ка
   ordinal ниже по стеку (у моделей своя канонизация — `ModelDetailRoute`). Только GET/HEAD:
   301 на POST выкинул бы тело запроса. После `UseStaticFiles` — чтобы статика отдавалась нетронутой.
 - Маппинг эндпоинтов: `MapRazorPages`, `MapControllers`, `MapOpenTelemetryEndpoints`,
-  `PaymentWebhookEndpoint.Map`, `AlertWebhookEndpoint.Map`, `SitemapEndpoint.Map`
+  `PaymentWebhookEndpoint.Map`, `AlertWebhookEndpoint.Map`, `BotDailySummaryEndpoint.Map`,
+  `BotNodesEndpoint.Map`, `SitemapEndpoint.Map`
   (динамический XML-sitemap, `Api/SitemapEndpoint.cs`). `UseRateLimiter()` — **до** маппинга.
 
 ## Структура
@@ -75,7 +76,7 @@ ASP.NET Core **Razor Pages** (не Blazor) — публичный сайт, ка
 | Папка | Содержимое |
 |---|---|
 | `Pages/` | Razor Pages (`.cshtml` + `.cshtml.cs`), [`PageModelBase`](Pages/PageModelBase.cs) (`CurrentUser`). Layout'ы: `_Layout` (общий), `_CatalogLayout` (публичные), `_WorkspaceLayout` (кабинет), `_AdminLayout` (админка), партиал `_IntegrationExamples` |
-| `Api/` | Minimal-API эндпоинты: [`PaymentWebhookEndpoint`](Api/PaymentWebhookEndpoint.cs), [`AlertWebhookEndpoint`](Api/AlertWebhookEndpoint.cs) |
+| `Api/` | Minimal-API эндпоинты: [`PaymentWebhookEndpoint`](Api/PaymentWebhookEndpoint.cs), [`AlertWebhookEndpoint`](Api/AlertWebhookEndpoint.cs), [`BotNodesEndpoint`](Api/BotNodesEndpoint.cs) (список нод и квоты провайдеров для Telegram-бота), `BotDailySummaryEndpoint`, общий гейт [`BotEndpointAuth`](Api/BotEndpointAuth.cs), `SitemapEndpoint` |
 | `Controllers/` | MVC-контроллеры для того, что нужно с любой страницы или отдаёт бинарь: `PreferencesController`, `PublicProviderLogoController`, `PublicToolLogoController`, `PublicToolImageController`, `Admin/ProviderLogoController`, `Admin/GatewayTestController` |
 | `Services/Auth` | `AuthProvider` (gRPC→Auth) + DTO, `AuthException` |
 | `Services/Billing` | `BillingProvider` (gRPC→Billing) + DTO (balance, usage, models, providers, anomalies, tags, payments, лимиты ключей), `PlatformSettingKeys`, `BillingException` |
@@ -108,7 +109,7 @@ PascalCase-путь файла. Источник истины — директи
 | Админка (`[Authorize(Roles = "Admin")]`) | `/admin`, `/admin/users`, `/admin/users/{userId}/edit`, `/admin/topups`, `/admin/models`, `/admin/models/sync`, `/admin/models/prices`, `/admin/tags`, `/admin/providers`, `/admin/tools`, `/admin/tools/edit/{id?}`, `/admin/nodes`, `/admin/nodes/{nodeId}`, `/admin/nodes/{nodeId}/edit`, `/admin/nodes/{nodeId}/provider-limits`, `/admin/subscriptions`, `/admin/anomalies`, `/admin/requests`, `/admin/broadcast`, `/admin/gatewaytest` |
 | Платежи | `/pay/mock/{paymentId}` (dev-заглушка, `[Authorize]`), `POST /workspace/credits/yandexpay/checkout` (admin-only, JSON), `POST /v1/webhook` (Yandex Pay JWT ES256, анонимный) |
 | Контроллеры | `POST /preferences/currency` (`[Authorize]`), `POST /preferences/language` (анонимно, ставит culture-cookie), `GET /providers/logo/{id}`, `GET /tools/logo/{id}` (фолбэк — монограмма), `GET /tools/image/{id:guid}`, `GET /admin/providers/logo/{id}`, `POST /admin/gatewaytest/stream` (SSE) |
-| Служебные | `POST /webhook/{provider}`, `POST /internal/alerts/grafana`, `GET /health`, `GET /sitemap.xml` (динамический XML-sitemap, `Api/SitemapEndpoint.cs`), OTel-эндпоинты |
+| Служебные | `POST /webhook/{provider}`, `POST /internal/alerts/grafana`, `GET /internal/bot/daily-summary`, `GET /internal/bot/nodes`, `GET /internal/bot/nodes/{nodeId}/provider-quotas`, `GET /health`, `GET /sitemap.xml` (динамический XML-sitemap, `Api/SitemapEndpoint.cs`), OTel-эндпоинты |
 
 Все POST-контроллеры под `[ValidateAntiForgeryToken]`.
 
@@ -510,7 +511,9 @@ BillingService своей котировкой.
 
 Принятое обращение `/support`, успешная регистрация пользователя (`/verify-email` и `is_new_user` при OAuth — с проверкой мультиаккаунтинга через `IYandexMetrikaIdentityStore.FindRelatedUserIdsAsync` и передачей связанных аккаунтов с их балансами), создание платежа (`payment_created` в `PaymentCheckoutService`) и подтверждённое пополнение баланса (`topup_completed` в `PaymentWebhookProcessor`) уходят в отдельный TypeScript-сервис бота (`tg_bot`) по закрытому HTTP API. Путь: `SupportModel` / `VerifyEmailModel` / `ExternalCallbackModel` / `PaymentCheckoutService` / `PaymentWebhookProcessor` → `ISupportBotNotifier.Notify*` → ограниченная in-memory очередь (`SupportBotEventQueue`, 500, переполнение — drop с warning) → `SupportBotEventWorker` → `POST <Support:Bot:Endpoint>` (для тикетов), `/v1/events/registration` (для регистраций), `/v1/events/payment-created` (для создания платежей) или `/v1/events/topup` (для пополнений) с `Authorization: Bearer <Support:Bot:AuthToken>`.
 
-- **Эндпоинт утренней сводки:** `GET /internal/bot/daily-summary` (Bearer-токен бота) — отдаёт JSON со статистикой за 24 часа (новые регистрации, число и суммы пополнений в RUB и USD, количество уникальных пользователей из `analytics.events`, количество пользователей API из `billing.usage_records`) для утреннего дайджеста в 10:00 UTC+3.
+- **Эндпоинт утренней сводки:** `GET /internal/bot/daily-summary` (гейт `BotEndpointAuth` с `Support:Bot:AuthToken`) — отдаёт JSON со статистикой за 24 часа (новые регистрации, число и суммы пополнений в RUB и USD, количество уникальных пользователей из `analytics.events`, количество пользователей API из `billing.usage_records`) для утреннего дайджеста в 10:00 UTC+3.
+- **Bot-эндпоинты нод и квот ([BotNodesEndpoint.cs](Api/BotNodesEndpoint.cs)):** `GET /internal/bot/nodes` возвращает `{"nodes":[{"nodeId","name","status"}]}` по `ControlPlaneProvider.ListRouterNodesAsync`; `GET /internal/bot/nodes/{nodeId}/provider-quotas` — `{"nodeId","nodeName","apiError","providers":[{"connectionId","provider","name","isActive","quotaSupported","error","quotas":[{"label","remainingPercentage","resetAt","unlimited"}]}]}`. Поля проецируются вручную: `controlToken`, `endpointUrl`, ключи интеграции и прочие детали `RouterNodeInfo`/`RouterNodeDetails` в JSON не попадают. Квоты разбираются из `UsageJson.quotas` (объект; имя свойства → `label`, значения `remainingPercentage`, `resetAt`, `unlimited`); пустой/невалидный `UsageJson` или отсутствие `quotas` дают пустой список с warning, а не ошибку эндпоинта.
+- **Авторизация и ошибки bot-эндпоинтов:** общий гейт `BotEndpointAuth` использует `Support:Bot:AuthToken`: токен не задан → `503 {"error":"service_unavailable"}`, неверный/отсутствующий → `401 {"error":"unauthorized"}`; принимается `Authorization: Bearer <token>` или `X-Bot-Token`, сравнение constant-time. Для `/internal/bot/nodes*`: `503 {"error":"control_plane_unavailable"}` при gRPC `Unavailable`/`DeadlineExceeded`, `502 {"error":"control_plane_error"}` при прочих ошибках ControlPlane, `404 {"error":"node_not_found"}` для неизвестной ноды (`validation_failed` из `GetRouterNodeDetails`, `ControlPlaneProviderException`). Ошибки отдаются JSON, не HTML.
 - **Каналы независимы и best-effort.** Нотификатор никогда не бросает и не делает I/O: бот не может сломать форму, платёж или email-путь. Повторная отправка email или повтор зачисления из-за ошибки бота невозможны. Очередь в памяти: при рестарте недоставленные события теряются.
 - **Стабильный `id`** генерируется один раз на событие (`Guid N` или `topup-{paymentId}`), переиспользуется во всех попытках — бот дедуплицирует повторы, а не создаёт второе уведомление.
 - **Контракт ответов:** `202` — принято в очередь (не доставка!), `200` — дубль — оба терминальный успех; `503` — повтор в пределах `MaxAttempts` (дефолт 4); прочие коды — перманентный отказ без повторов.

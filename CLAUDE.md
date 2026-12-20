@@ -477,7 +477,11 @@ OpenAI-совместимый LLM-шлюз с $-биллингом: .NET 8 ми�
 TypeScript/Node.js 24/Fastify, отдельный Compose-проект `rawrter-tg-bot`, не .NET-библиотека.
 Перед правками читать `tg_bot/AGENTS.md` и `tg_bot/README.md`; обязательны npm typecheck/test/build.
 Бот принимает Support/registration/topup/first-api-request/payment-created и получает суточную сводку через
-закрытый HTTP API WebApp. Команд Telegram/топиков пока нет. Отдельную БД не создавать;
+закрытый HTTP API WebApp. Меню бота содержит одну команду `quotas` — «Получить квоты провайдеров подключенных к нодам»:
+long polling `getUpdates` принимает updates только из чата `TELEGRAM_CHAT_ID`, по команде бот присылает
+inline-кнопки нод, а по выбранной ноде — сводку остатков квот провайдеров из
+`/internal/bot/nodes` и `/internal/bot/nodes/{nodeId}/provider-quotas`. Ошибки WebApp и Telegram деградируют
+до понятного сообщения и backoff, не роняя процесс. Топиков и ответов клиентам нет. Отдельную БД не создавать;
 будущий доступ к существующей БД — только чтение, текущая очередь остаётся in-memory.
 
 Workflow `tg-bot.yml` проверяет/публикует образ, но не деплоит. Обновлённый `update-prod.sh`

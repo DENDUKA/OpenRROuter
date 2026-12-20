@@ -7,9 +7,20 @@
 
 ## Keyset pagination
 
-`ListUsersAsync` and `ListApiKeysAsync` accept an id-only cursor, but PostgreSQL resolves it to
-`(created_at_utc, id)` and compares that tuple lexicographically. This key must stay aligned with
-`order by created_at_utc desc, id desc`; the API-key cursor is also scoped to `user_id`.
+`ListUsersAsync` и `ListApiKeysAsync` принимают id-only курсор, но PostgreSQL разворачивает его в
+`(created_at_utc, id)` и сравнивает кортеж лексикографически. Этот ключ обязан совпадать с
+`order by created_at_utc desc, id desc`; курсор `ListApiKeysAsync` дополнительно ограничен
+`user_id`.
+
+**Пустой курсор `ListUsersAsync` (`after_user_id=""` или `null`) — отсутствие курсора.** Обе
+реализации (`AuthRepository` и `InMemoryAuthRepository`) проверяют его через
+`string.IsNullOrEmpty(afterUserId)`: пустая строка возвращает первую страницу и **не** должна
+строить `row(created_at_utc, id) < (select created_at_utc, id from auth.users where id = @AfterUserId)` —
+подзапрос по `id = ''` не находит строку и даёт `NULL`, сравнение с которым отсекает всё
+(0 строк). Это контракт с WebApp: `AuthProvider.ListUsersPageAsync` при `PageSize > 0` всегда шлёт
+`AfterUserId = afterUserId ?? ""`, поэтому первая страница `/admin/users` приходит с пустой
+строкой. `GrpcAuthService.ListUsers` включает paged-режим при `PageSize > 0` или непустом
+`AfterUserId`, иначе отдаёт легаси-одну-страницу.
 
 ## Bootstrap
 
@@ -132,7 +143,7 @@ DI-расширения — [AuthServiceExtensions.cs](Application/Extensions/Au
 | Регистрация | `RegisterUser`, `ResendVerification`, `CreateInvite`, `CompleteInvite` |
 | Пароли | `ChangePassword`, `RequestPasswordReset`, `ResetPassword` |
 | API-ключи | `CreateApiKey`, `RenameApiKey`, `DisableApiKey`, `EnableApiKey`, `DeleteApiKey`, `ListApiKeys` |
-| Пользователи | `GetUser`, `UpdateUser`, `ListUsers` (keyset-пагинация: `after_user_id` + `page_size`, пустой запрос = легаси-одна-страница) |
+| Пользователи | `GetUser`, `UpdateUser`, `ListUsers` (keyset-пагинация: `after_user_id` + `page_size`; запрос без `page_size` и без непустого курсора = легаси-одна-страница) |
 | Синк ключей на ноды | `GetFirstActiveApiKeyRaw`, `ListAllNonDeletedApiKeysRaw`, `ListAllActiveApiKeysRaw`, `ListActiveApiKeyHashes` |
 
 - `LoginOrRegisterWithGoogle` оставлен для совместимости и делегирует в `ExternalLoginService`

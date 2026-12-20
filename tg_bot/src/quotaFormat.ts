@@ -20,6 +20,11 @@ const QUOTA_TRUNCATION_NOTE = '\n… (сводка сокращена)';
 const MAX_LABEL_LENGTH = 64;
 const MAX_ERROR_LENGTH = 160;
 
+// Antigravity отдаёт в UsageJson две summary-квоты и ~20 модельных дублей поверх них.
+// Пользователю показываем только summary-квоты в фиксированном порядке.
+const ANTIGRAVITY_PROVIDER = 'antigravity';
+const ANTIGRAVITY_SUMMARY_QUOTAS: readonly string[] = ['gemini_weekly', 'gemini_session'];
+
 export function isQuotaCommand(text: string): boolean {
   const match = /^\/([A-Za-z0-9_]+)(?:@[A-Za-z0-9_]+)?(?:\s|$)/.exec(text.trim());
   return match?.[1]?.toLowerCase() === QUOTA_MENU_COMMAND;
@@ -96,6 +101,26 @@ function wrapCompactEntries(entries: string[]): string[] {
   return lines;
 }
 
+function antigravitySummaryRank(label: string): number {
+  const normalized = label.trim().toLowerCase();
+  const index = ANTIGRAVITY_SUMMARY_QUOTAS.indexOf(normalized);
+  return index === -1 ? Number.POSITIVE_INFINITY : index;
+}
+
+/**
+ * Для antigravity оставляет только summary-квоты gemini_weekly и gemini_session
+ * (в этом порядке, регистр label не важен). Если ни одной из них нет — старые
+ * данные или другой формат — возвращает все квоты как раньше.
+ */
+export function selectProviderQuotas(provider: BotProviderQuota): BotQuota[] {
+  if (provider.provider.trim().toLowerCase() !== ANTIGRAVITY_PROVIDER) {
+    return provider.quotas;
+  }
+  const summary = provider.quotas.filter((quota) => Number.isFinite(antigravitySummaryRank(quota.label)));
+  if (summary.length === 0) return provider.quotas;
+  return [...summary].sort((a, b) => antigravitySummaryRank(a.label) - antigravitySummaryRank(b.label));
+}
+
 function formatProviderBlock(provider: BotProviderQuota): string {
   const providerName = provider.provider.trim() || 'провайдер';
   const accountName = provider.name.trim();
@@ -104,23 +129,24 @@ function formatProviderBlock(provider: BotProviderQuota): string {
       ? `${providerName} / ${accountName}`
       : providerName;
   const lines = [`${truncateText(title, 120)}${provider.isActive ? '' : ' (неактивно)'}`];
+  const quotas = selectProviderQuotas(provider);
 
   if (provider.error !== null) {
     lines.push(`  ⚠️ ошибка: ${truncateText(provider.error, MAX_ERROR_LENGTH)}`);
   } else if (!provider.quotaSupported) {
     lines.push('  квоты не поддерживаются');
-  } else if (provider.quotas.length === 0) {
+  } else if (quotas.length === 0) {
     lines.push('  нет данных о квотах');
-  } else if (provider.quotas.length <= COMPACT_QUOTA_THRESHOLD) {
-    for (const quota of provider.quotas) {
+  } else if (quotas.length <= COMPACT_QUOTA_THRESHOLD) {
+    for (const quota of quotas) {
       const label = truncateText(quota.label, MAX_LABEL_LENGTH);
       const reset = quota.unlimited ? null : formatResetAt(quota.resetAt);
       lines.push(`  • ${label}: ${formatQuotaValue(quota)}${reset ? ` (сброс ${reset})` : ''}`);
     }
   } else {
-    // Длинные списки квот (например, antigravity 24 шт.) сжимаем в компактные строки:
-    // каждый остаток остаётся читаемым, но занимает меньше строк.
-    const entries = provider.quotas.map((quota) => {
+    // Длинные списки квот (например, fallback по antigravity или другие провайдеры)
+    // сжимаем в компактные строки: каждый остаток остаётся читаемым, но занимает меньше строк.
+    const entries = quotas.map((quota) => {
       const label = truncateText(quota.label, MAX_LABEL_LENGTH);
       return `${label}: ${formatQuotaValue(quota)}`;
     });

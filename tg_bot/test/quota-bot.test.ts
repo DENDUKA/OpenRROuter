@@ -338,6 +338,49 @@ describe('callback_query → сводка квот', () => {
     expect(text.length).toBeLessThanOrEqual(4096);
   });
 
+  it('antigravity в сообщении бота: только gemini_weekly и gemini_session', async () => {
+    const payload: BotNodeQuotas = {
+      nodeId: 'node-1',
+      nodeName: 'Основная нода',
+      apiError: null,
+      providers: [
+        {
+          connectionId: 'c1',
+          provider: 'antigravity',
+          name: 'acc-main',
+          isActive: true,
+          quotaSupported: true,
+          error: null,
+          quotas: [
+            { label: 'gemini-4-pro', remainingPercentage: 38.1, resetAt: '2026-12-23T14:59:58Z', unlimited: false },
+            { label: 'gemini_session', remainingPercentage: 100, resetAt: null, unlimited: false },
+            { label: 'claude_gpt_weekly', remainingPercentage: 60, resetAt: '2026-12-23T14:59:58Z', unlimited: false },
+            { label: 'gemini_weekly', remainingPercentage: 38.1, resetAt: '2026-12-23T14:59:58Z', unlimited: false },
+            { label: 'claude_gpt_session', remainingPercentage: 55, resetAt: null, unlimited: false },
+            { label: 'claude-sonnet-4', remainingPercentage: 70, resetAt: null, unlimited: false },
+          ],
+        },
+      ],
+    };
+    const h = createHarness({
+      webapp: (call) =>
+        call.url === `${WEBAPP}/internal/bot/nodes/node-1/provider-quotas`
+          ? jsonResponse(payload)
+          : jsonResponse({ error: 'not_found' }, 404),
+    });
+    await h.bot.handleUpdate(callbackUpdate(10, CHAT_ID, 'node:node-1', 'cb-ag'));
+
+    const sends = h.sendCalls();
+    expect(sends).toHaveLength(1);
+    const text = String(sends[0]?.body?.text);
+    expect(text).toContain('antigravity / acc-main');
+    expect(text).toContain('gemini_weekly: 38.1% (сброс 23.12 14:59 UTC)');
+    expect(text).toContain('gemini_session: 100%');
+    expect(text).not.toContain('claude_gpt');
+    expect(text).not.toContain('gemini-4-');
+    expect(text).not.toContain('claude-sonnet');
+  });
+
   it('отвечает на неизвестную кнопку и не падает', async () => {
     const h = createHarness();
     await h.bot.handleUpdate(callbackUpdate(11, CHAT_ID, 'other:data', 'cb-unknown'));
@@ -657,6 +700,73 @@ describe('формат сводки и кнопок', () => {
     expect(parseNodeCallbackData('node:')).toBeNull();
     expect(parseNodeCallbackData('other')).toBeNull();
     expect(parseNodeCallbackData(undefined)).toBeNull();
+  });
+
+  it('antigravity показывает только gemini_weekly и gemini_session в фиксированном порядке', () => {
+    const modelKeys = Array.from({ length: 20 }, (_, i) => ({
+      label: i % 2 === 0 ? `gemini-4-model-${i}` : `claude-model-${i}`,
+      remainingPercentage: 20 + i,
+      resetAt: '2026-12-23T14:59:58Z',
+      unlimited: false,
+    }));
+    const quotas = [
+      { label: 'gemini_session', remainingPercentage: 100, resetAt: null, unlimited: false },
+      { label: 'claude_gpt_weekly', remainingPercentage: 60, resetAt: '2026-12-23T14:59:58Z', unlimited: false },
+      ...modelKeys,
+      { label: 'Gemini_Weekly', remainingPercentage: 38.1, resetAt: '2026-12-23T14:59:58Z', unlimited: false },
+      { label: 'claude_gpt_session', remainingPercentage: 55, resetAt: '2026-12-23T14:59:58Z', unlimited: false },
+    ];
+    for (const providerName of ['antigravity', 'AntiGravity']) {
+      const message = formatNodeQuotasMessage({
+        nodeId: 'jan',
+        nodeName: 'jan',
+        apiError: null,
+        providers: [{ ...providerWithQuotas(quotas), provider: providerName }],
+      });
+      expect(message).toContain('  • Gemini_Weekly: 38.1% (сброс 23.12 14:59 UTC)');
+      expect(message).toContain('  • gemini_session: 100%');
+      expect(message).not.toContain('claude_gpt');
+      expect(message).not.toContain('gemini-4-');
+      expect(message).not.toContain('claude-model-');
+      expect(message.indexOf('Gemini_Weekly')).toBeLessThan(message.indexOf('gemini_session'));
+      expect(message.split('\n').length).toBeLessThan(8);
+    }
+  });
+
+  it('другой провайдер не фильтруется и показывает все свои квоты', () => {
+    const quotas = [
+      { label: 'gemini_weekly', remainingPercentage: 10, resetAt: null, unlimited: false },
+      { label: 'gemini_session', remainingPercentage: 20, resetAt: null, unlimited: false },
+      { label: 'daily', remainingPercentage: 30, resetAt: null, unlimited: false },
+      { label: 'model-key', remainingPercentage: 40, resetAt: null, unlimited: false },
+    ];
+    const message = formatNodeQuotasMessage({
+      nodeId: 'n1',
+      nodeName: 'Нода 1',
+      apiError: null,
+      providers: [{ ...providerWithQuotas(quotas), provider: 'MiniMax', name: 'coding-plan' }],
+    });
+    for (const quota of quotas) {
+      expect(message).toContain(`${quota.label}: ${quota.remainingPercentage}%`);
+    }
+  });
+
+  it('fallback: antigravity без summary-квот показывает все квоты как раньше', () => {
+    const quotas = [
+      { label: 'claude_gpt_weekly', remainingPercentage: 60, resetAt: null, unlimited: false },
+      { label: 'claude_gpt_session', remainingPercentage: 55, resetAt: null, unlimited: false },
+      { label: 'gemini-3-pro', remainingPercentage: 87.5, resetAt: '2026-12-20T10:00:00Z', unlimited: false },
+    ];
+    const message = formatNodeQuotasMessage({
+      nodeId: 'old',
+      nodeName: 'Старая нода',
+      apiError: null,
+      providers: [providerWithQuotas(quotas)],
+    });
+    expect(message).toContain('claude_gpt_weekly: 60%');
+    expect(message).toContain('claude_gpt_session: 55%');
+    expect(message).toContain('gemini-3-pro: 87.5% (сброс 20.12 10:00 UTC)');
+    expect(message).not.toContain('нет данных о квотах');
   });
 
   it('формирует текст пустого списка нод', () => {

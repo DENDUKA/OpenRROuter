@@ -769,6 +769,54 @@ describe('формат сводки и кнопок', () => {
     expect(message).not.toContain('нет данных о квотах');
   });
 
+  it('antigravity с единственной summary-квотой показывает только её и снимает пробелы provider', () => {
+    const message = formatNodeQuotasMessage({
+      nodeId: 'n1',
+      nodeName: 'Нода 1',
+      apiError: null,
+      providers: [
+        {
+          ...providerWithQuotas([
+            { label: 'claude_gpt_weekly', remainingPercentage: 60, resetAt: null, unlimited: false },
+            { label: 'gemini_session', remainingPercentage: 100, resetAt: null, unlimited: false },
+          ]),
+          provider: ' AntiGravity ',
+        },
+      ],
+    });
+    expect(message).toContain('gemini_session: 100%');
+    expect(message).not.toContain('claude_gpt_weekly');
+  });
+
+  it('antigravity с ошибкой, quotaSupported=false или пустым quotas деградирует как раньше', () => {
+    const quota = [{ label: 'gemini_weekly', remainingPercentage: 38.1, resetAt: null, unlimited: false }];
+    const withError = formatNodeQuotasMessage({
+      nodeId: 'n1',
+      nodeName: 'Нода 1',
+      apiError: null,
+      providers: [{ ...providerWithQuotas(quota), error: 'timeout' }],
+    });
+    expect(withError).toContain('⚠️ ошибка: timeout');
+    expect(withError).not.toContain('gemini_weekly');
+
+    const unsupported = formatNodeQuotasMessage({
+      nodeId: 'n1',
+      nodeName: 'Нода 1',
+      apiError: null,
+      providers: [{ ...providerWithQuotas(quota), quotaSupported: false }],
+    });
+    expect(unsupported).toContain('квоты не поддерживаются');
+    expect(unsupported).not.toContain('gemini_weekly');
+
+    const empty = formatNodeQuotasMessage({
+      nodeId: 'n1',
+      nodeName: 'Нода 1',
+      apiError: null,
+      providers: [providerWithQuotas([])],
+    });
+    expect(empty).toContain('нет данных о квотах');
+  });
+
   it('формирует текст пустого списка нод', () => {
     expect(formatNodesMessage([])).toContain('Список нод пуст');
     expect(formatNodesMessage([node1])).toContain('Выберите ноду');

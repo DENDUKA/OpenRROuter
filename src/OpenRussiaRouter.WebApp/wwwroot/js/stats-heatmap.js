@@ -52,8 +52,22 @@
         var cells = grid.querySelectorAll('.st-hm-cell[data-day-index]');
         for (var i = 0; i < cells.length; i++) {
             (function (cell) {
-                cell.addEventListener('mouseenter', function () { showTooltip(cell); });
-                cell.addEventListener('mouseleave', hideTooltip);
+                // Наведение — только для мыши/пера: touch-тап браузеры сопровождают
+                // совместимыми mouseenter/mouseleave, и mouseleave сразу после тапа
+                // скрывал бы тултип. Касание открывает тултип через focus/click.
+                if (window.PointerEvent) {
+                    cell.addEventListener('pointerenter', function (e) {
+                        if (e.pointerType === 'touch') return;
+                        showTooltip(cell);
+                    });
+                    cell.addEventListener('pointerleave', function (e) {
+                        if (e.pointerType === 'touch') return;
+                        hideTooltip();
+                    });
+                } else {
+                    cell.addEventListener('mouseenter', function () { showTooltip(cell); });
+                    cell.addEventListener('mouseleave', hideTooltip);
+                }
                 cell.addEventListener('focus', function () { showTooltip(cell); });
                 cell.addEventListener('blur', hideTooltip);
                 cell.addEventListener('click', function (e) {

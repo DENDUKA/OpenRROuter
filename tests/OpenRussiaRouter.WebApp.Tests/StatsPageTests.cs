@@ -85,6 +85,9 @@ public sealed class StatsPageTests(WebAppFactory factory) : IClassFixture<WebApp
         body.Should().Contain("input + output");
         body.Should().Contain("st-hm-tooltip");
         body.Should().NotContain("Всего токенов");
+        body.Should().NotMatchRegex("[\\u0400-\\u04FF]");
+        // Английская дата дня открывается заглавной буквой дня недели.
+        body.Should().MatchRegex(">(Mon|Tue|Wed|Thu|Fri|Sat|Sun), (January|February|March|April|May|June|July|August|September|October|November|December) \\d{1,2}, \\d{4}<");
     }
 
     [Fact]
@@ -169,6 +172,8 @@ public sealed class StatsPageTests(WebAppFactory factory) : IClassFixture<WebApp
         cssBody.Should().Contain(".st-hm-tooltip {");
         cssBody.Should().Contain(".st-tt-models-table");
         cssBody.Should().Contain(".st-stat-grid {");
+        // Длинные model_id переносятся внутри ячейки тултипа, не растягивая его за viewport.
+        cssBody.Should().Contain("overflow-wrap: anywhere;");
 
         using var minCss = await client.GetAsync("/app.min.css");
         minCss.StatusCode.Should().Be(HttpStatusCode.OK);
@@ -178,6 +183,7 @@ public sealed class StatsPageTests(WebAppFactory factory) : IClassFixture<WebApp
         minBody.Should().Contain(".st-hm-tooltip{");
         minBody.Should().Contain(".st-tt-models-table");
         minBody.Should().Contain(".st-stat-grid{");
+        minBody.Should().Contain(".st-tt-models-table td.st-tt-model{color:var(--color-ink);font-family:var(--font-mono);font-size:11.5px;white-space:normal;overflow-wrap:anywhere}");
     }
 
     [Fact]

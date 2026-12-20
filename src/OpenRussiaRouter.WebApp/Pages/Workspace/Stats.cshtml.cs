@@ -191,8 +191,12 @@ public class StatsModel : PageModelBase
     public string FormatDateWithWeekday(DateOnly date)
     {
         var culture = CultureInfo.CurrentUICulture;
-        var weekday = culture.DateTimeFormat.GetAbbreviatedDayName(date.DayOfWeek).TrimEnd('.').ToLower(culture);
-        return culture.TwoLetterISOLanguageName == "ru"
+        var isRu = culture.TwoLetterISOLanguageName == "ru";
+        var weekday = culture.DateTimeFormat.GetAbbreviatedDayName(date.DayOfWeek).TrimEnd('.');
+        // В русской дате день недели идёт после числа и пишется со строчной; в английской
+        // он открывает строку, поэтому сохраняет заглавную букву («Sat, November 21, 2026»).
+        if (isRu) weekday = weekday.ToLower(culture);
+        return isRu
             ? $"{FormatDateLong(date)}, {weekday}"
             : $"{weekday}, {FormatDateLong(date)}";
     }

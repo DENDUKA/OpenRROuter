@@ -451,3 +451,40 @@
 ## 2026-12-20 — Иллюстрации к постам Telegram
 
 - Сопровождающее изображение передаёт тему. Для новости о моделях Gemini достаточно значка Gemini. Допустима одна короткая метка, например `New`, `Update` или `Устарело`. Смысл новости, названия моделей и детали остаются в тексте поста. Правило заменяет прежний формат текстовых карточек. На этом этапе обновлены инструкции редактора.
+
+## 2026-12-20 — Публикация Gemini Helium в каталоге rawrter.com (t21)
+
+### Что сделано
+- На проде rawrter.com (`/opt/orr/app`, PostgreSQL `openrussiarouter`, `billing.model_prices`) создана и включена модель `gemini-helium` (display name «Gemini Helium»): `model_id` и `router_model_id` совпадают с alias комбо на ноде OmniRoute 31.76.49.2 (задача t20). Тип `text`, провайдер `Google` (`provider_id=google`), контекст 1 048 576, модальности text→text, `description_source=manual`, priority 90.
+- `enabled=true`, `is_flagship=false`: владелец не просил отмечать модель флагманом. Флагманская витрина главной `gemini-helium` не показывает; действующие флагманы Google (`gemini-4-carbon`, `gemini-4-neon`, `gemini-4-hydrogen`) не менялись.
+- Reasoning: снимок Collector `ListNodeModelCatalog` от 2026-12-20T13:28:41Z содержит комбо `gemini-helium` (узел `ad4a5f255d23556dd6b64ba7a86f05df`) с `supportsReasoning=true`, `reasoningEfforts=["low","medium","high"]` и `comboReasoningMembers` — цель `antigravity/gemini-helium-medium` с тем же списком. В Billing записано: `supports_reasoning=true`, `allowed_reasoning_efforts=low,medium,high`, `default_reasoning_effort=medium`, `reasoning_efforts_overridden=false`.
+- Цены за 1M токенов (USD): наши = 75% от OpenRouter reference (скидка 25%, как в t21; кэш ≈5% от input).
+
+  | Модель | Наши Input / Output / Cache | OpenRouter reference |
+  |---|---|---|
+  | Gemini Helium | 1.125 / 5.625 / 0.05625 | 1.50 / 7.50 / 0.075 |
+
+  Reference-значения (`google/gemini-helium`, канонический slug `google/gemini-helium-20261218`) получены из `https://openrouter.ai/api/v1/models` 2026-12-20: `pricing.prompt=0.0000015`, `pricing.completion=0.0000075`, `pricing.input_cache_read=0.000000075` за токен (×1M = 1.50 / 7.50 / 0.075). Те же значения подтвердил снимок Collector `GetOpenRouterCatalog` (`collected_at_utc` 2026-12-20T17:13:52Z). Наши цены и reference записаны в отдельные поля (`*_per_million_amount` и `openrouter_*_per_million_amount`).
+
+### Проверки (2026-12-20, UTC)
+- `GET https://api.rawrter.com/v1/models`: HTTP 200, 11 моделей (до публикации было 10); `gemini-helium` присутствует с `reasoning.supported_efforts=["low","medium","high"]`, `default_effort="medium"` и `capabilities.reasoning.supported=true`.
+- Публичные карточки `/ru/models/google/gemini-helium` и `/en/models/google/gemini-helium` — HTTP 200, русское и английское описания отображаются; в карточке и списке `/ru/models` модель есть (Gemini Helium, Google). Детальная страница и список округляют цены до центов (`$1.13 / $5.63 / $0.06`), в Billing значения точные (`1.125 / 5.625 / 0.05625`) — как у прежних Gemini 4.
+- Реальные запросы `POST /v1/chat/completions` с существующим тестовым ключом (ключ не записывался в файлы и отчёты, временный ключ не выпускался): 4 запроса (без `reasoning_effort`, `low`, `medium`, `high`) — все HTTP 200, осмысленный ответ `OK`. По `call_logs` ноды OmniRoute в 13:36:13–13:36:24Z: без параметра и с `medium` ушли как `gemini-helium-medium` (combo `gemini-helium`), `low` — `gemini-helium-low`, `high` — `gemini-helium-high`; reasoning-токены 11 / 0 / 11 / 61 соответственно.
+- Изменение только создание одной строки `billing.model_prices`; резервная копия прежнего состояния — `/root/orr-t21-gemini-helium-backup-20261220T133240Z.jsonl` (61 строка до изменений, root:root 600). Секреты в отчёт и память не записаны.
+
+### Источники
+- [OpenRouter API: список моделей](https://openrouter.ai/docs/api/api-reference/models/list-all-models-and-their-properties) (фактический запрос — `https://openrouter.ai/api/v1/models`, 2026-12-20).
+- Снимки Collector на проде: `ListNodeModelCatalog` (2026-12-20T13:28:41Z), `GetOpenRouterCatalog` (2026-12-20T17:13:52Z). Комбо и reasoning-правила ноды — отчёт t20. Задание на публикацию — t21.
+
+## 2026-12-20 — Деактивация Gemini 4 Argon в каталоге rawrter.com (t24)
+
+### Что сделано
+- По решению владельца модель `gemini-4-argon` убрана из публичного каталога: в `billing.model_prices` (`provider_id=google`) выполнено `UPDATE 1` в транзакции — `enabled: true → false`. Строка физически сохранена; цены, `priority=100`, `is_flagship=false`, reasoning-поля и описание не менялись. Причина: реальные запросы возвращали HTTP 503 из-за блокера Antigravity-аккаунта (t16/t17).
+- Резервная копия строки до изменений: `/root/orr-remove-argon-backup-20261220T142910Z.jsonl` (1 строка JSONL, 1699 байт, `sha256 19d310c8c4fd4b2be4c95f1c9279200c87ac914589ac18b443b56d3d676a1d67`, root:root 600).
+- Цены строки сохранены без изменений за 1M токенов (USD): наши `0.80 / 4.00 / 0.08`, OpenRouter reference `1.066667 / 5.333333 / 0.106667`.
+
+### Проверки (2026-12-20, UTC)
+- `GET https://api.rawrter.com/v1/models`: HTTP 200, 10 моделей, `gemini-4-argon` отсутствует.
+- Карточки `/ru/models/google/gemini-4-argon` и `/en/models/google/gemini-4-argon` — HTTP 404; списки `/ru/models` и `/en/models` — HTTP 200, Argon отсутствует, `gemini-helium`, `gemini-4-carbon`, `gemini-4-neon`, `gemini-4-hydrogen` присутствуют.
+- Главная `/ru` — HTTP 200, Argon отсутствует; флагманы Google не изменились: `gemini-4-carbon` (priority 100), `gemini-4-neon` (98), `gemini-4-hydrogen` (95) — `enabled=true`, `is_flagship=true`, цены прежние. `gemini-helium` остаётся `enabled=true`, не флагман.
+- Материалы t18/t19 (черновик поста и карточка о моделях Gemini 4) упоминают Argon как доступную модель — перед публикацией их нужно актуализировать. Задание — t24.

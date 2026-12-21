@@ -1,0 +1,54 @@
+[
+  {
+    "operation_id": "OP-3100",
+    "operation_date": "2026-01-22",
+    "supplier": "S1",
+    "subscription": "SUB1",
+    "period_start": "2026-01-22",
+    "period_end": "2026-02-21",
+    "kind": "subscription",
+    "operation_type": "purchase",
+    "amount": "3100",
+    "currency": "RUB",
+    "actual_rub": "3100"
+  },
+  {
+    "operation_id": "INF-1",
+    "operation_date": "2026-02-01",
+    "supplier": "Host",
+    "subscription": "",
+    "period_start": null,
+    "period_end": null,
+    "kind": "infrastructure",
+    "operation_type": "purchase",
+    "amount": "500",
+    "currency": "RUB",
+    "actual_rub": "500"
+  },
+  {
+    "operation_id": "REF-1",
+    "operation_date": "2026-02-10",
+    "supplier": "S1",
+    "subscription": "SUB1",
+    "period_start": "2026-02-01",
+    "period_end": "2026-02-28",
+    "kind": "subscription",
+    "operation_type": "refund",
+    "amount": "310",
+    "currency": "RUB",
+    "actual_rub": "310"
+  },
+  {
+    "operation_id": "USD-1",
+    "operation_date": "2026-02-10",
+    "supplier": "S2",
+    "subscription": "SUB2",
+    "period_start": "2026-02-01",
+    "period_end": "2026-02-28",
+    "kind": "subscription",
+    "operation_type": "purchase",
+    "amount": "100",
+    "currency": "USD",
+    "actual_rub": null
+  }
+]

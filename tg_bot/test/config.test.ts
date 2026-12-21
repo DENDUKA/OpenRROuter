@@ -9,6 +9,7 @@ describe('loadConfig', () => {
     expect(errors).toEqual([]);
     expect(config.port).toBe(8080);
     expect(config.supportNotifyEnabled).toBe(true);
+    expect(config.marketingNotifyEnabled).toBe(true);
     expect(config.heartbeatEnabled).toBe(true);
     expect(config.queueMaxItems).toBe(100);
     expect(config.dedupMemory).toBe(1000);
@@ -37,6 +38,7 @@ describe('loadConfig', () => {
     const { config } = loadConfig({
       ...baseEnv,
       SUPPORT_NOTIFY_ENABLED: 'false',
+      MARKETING_NOTIFY_ENABLED: 'false',
       HEARTBEAT_ENABLED: '0',
       PORT: '9090',
       QUEUE_MAX_ITEMS: '5',
@@ -44,6 +46,7 @@ describe('loadConfig', () => {
       TELEGRAM_REQUEST_TIMEOUT_MS: '45000',
     });
     expect(config.supportNotifyEnabled).toBe(false);
+    expect(config.marketingNotifyEnabled).toBe(false);
     expect(config.heartbeatEnabled).toBe(false);
     expect(config.port).toBe(9090);
     expect(config.queueMaxItems).toBe(5);

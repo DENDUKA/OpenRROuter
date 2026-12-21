@@ -9,6 +9,7 @@
 - `POST /v1/events/topup`: `topup_completed`, payload `{email, amountRub, creditedUsd, provider}`.
 - `POST /v1/events/first-api-request`: `first_api_request`, payload `{email, model}`.
 - `POST /v1/events/payment-created`: `payment_created`, payload `{email, amountRub, creditedUsd, provider}`.
+- `POST /v1/events/marketing-report`: `marketing_report`, payload `{reportType, period, summary, severity}`. `reportType` — `health | daily_summary | spend_check | weekly_review | monthly_economics | alert`; `period` — строго `YYYY-MM-DD` или `YYYY-MM` с проверкой реальной календарной даты/месяца; `severity` — `info | warning | critical`; `summary` — непустой агрегат до 800 символов (trim), без email-адресов, длинных токеноподобных последовательностей (≥32 символов из `[A-Za-z0-9_-]`) и управляющих символов кроме `\n`. Неизвестные поля `payload` отклоняются (`400 invalid_event`). Получатель — только `TELEGRAM_CHAT_ID` из конфигурации; chat id в событии не принимается.
 - Все события: `{id, type, occurredAt, payload}`, `Authorization: Bearer <INBOUND_AUTH_TOKEN>`. Ответы: 202 принято в память, 200 дубль, 400 невалидный вход, 401 отказ доступа, 413 большой запрос, 503 выключено/конфигурация/переполнение. Получатель фиксирован конфигурацией.
 - `GET /healthz`: безопасная локальная диагностика. HTTP 200 может содержать `status: degraded`; Compose проверяет именно `status: ok`.
 - В 10:00 UTC+3 (07:00 UTC) бот читает `GET <WEBAPP_BASE_URL>/internal/bot/daily-summary` с Bearer-аутентификацией, таймаут 10 с. Успех → бизнес-сводка за последние 24 часа, недоступность → технический «Бот жив». После рестарта в интервале 07:00–24:00 UTC — догоняющая отправка через 5 с.
@@ -16,6 +17,7 @@
 - `/quotas` запрашивает `GET /internal/bot/nodes` и присылает список нод inline-кнопками с `callback_data` `node:<nodeId>`. Нажатие кнопки подтверждается `answerCallbackQuery`, затем бот запрашивает `GET /internal/bot/nodes/{nodeId}/provider-quotas` и отправляет сводку остатков квот провайдеров: проценты или `∞`, время сброса, ошибки подключения/API ноды, «квоты не поддерживаются», компактную запись длинных списков и сокращение до лимита Telegram 4096 символов. Для провайдера `antigravity` показываются только summary-квоты `gemini_weekly` и `gemini_session` в этом порядке (остальные модельные квоты — дубли и не выводятся); если ни одной из этих summary-квот в данных нет, выводятся все квоты как раньше. Остальные провайдеры показывают все свои квоты.
 - **Деградация:** ошибки WebApp (`401`, `404`, `502`, `503`, сеть, некорректный JSON) превращаются в понятное сообщение, сбои polling логируются без токенов и текстов и повторяются с backoff; ошибка обработки update или отправки не роняет процесс.
 - Прямого подключения к БД, Transactional Outbox, топиков, API Директа/Метрики и ответов клиентам нет. HTTP-эндпоинты `/v1/events/*` — не команды Telegram; единственная команда меню — `quotas`.
+- Маркетинговый маршрут принимает только агрегированные отчёты локальной маркетинговой автоматизации: строки исходных таблиц, email-адреса и секреты в `summary` запрещены валидацией. Отдельной БД и истории маркетинговых отчётов нет — событие проходит через ту же in-memory очередь и форматируется без `parse_mode` с ограничением Telegram 4096 символов.
 
 ## Проверки
 
@@ -28,13 +30,13 @@ npm run build
 bash test-deploy.sh
 ```
 
-130 тестов Vitest в 13 файлах: серверные сценарии, старые проверки Support, общая матрица четырёх маршрутов, сводка и fallback, long polling и меню `quotas`, выбор ноды и форматирование сводки квот (включая фильтр antigravity). 4 изолированных shell-сценария обновления: успех, отказ сборки, нездоровый контейнер, отказ запуска; ошибки запуска/health проверяют откат образа. Внешние сервисы подменены.
+153 теста Vitest в 14 файлах: серверные сценарии, старые проверки Support, общая матрица маршрутов, сводка и fallback, long polling и меню `quotas`, выбор ноды и форматирование сводки квот (включая фильтр antigravity), разбор и форматирование маркетингового отчёта, защита от email/токенов и фиксированный получатель. 4 изолированных shell-сценария обновления: успех, отказ сборки, нездоровый контейнер, отказ запуска; ошибки запуска/health проверяют откат образа. Внешние сервисы подменены.
 
 При переносе также прошли .NET solution build (0 предупреждений), 41 релевантный тест WebApp, Docker build и запуск образа с `--network none`/синтетическими настройками и проверкой `/healthz`. `npm audit --omit=dev`: 0; полный audit: 2 moderate в Vitest/его mocker, исправление требует отдельного обновления major (не выполнено при переносе).
 
 ## Конфигурация и ограничения
 
-Обязательные секреты/настройки: `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `INBOUND_AUTH_TOKEN`. Дополнительные: `WEBAPP_BASE_URL` (по умолчанию `http://webapp:8080`), `TELEGRAM_API_BASE_URL` (по умолчанию `https://api.telegram.org`; на проде из РФ `api.telegram.org` режется по SNI, поэтому в `/opt/rawrter-tg-bot/.env` включён исходящий HTTP-прокси Node 24 через `NODE_USE_ENV_PROXY=1`, `HTTPS_PROXY` и `NO_PROXY=127.0.0.1,localhost,webapp`), `TELEGRAM_POLLING_ENABLED` (по умолчанию `true`; `false`/`0`/`no`/`off` отключает long polling), `TELEGRAM_POLL_TIMEOUT_SECONDS` (по умолчанию 25, допустимо 0–50; некорректное значение → 25), `TELEGRAM_REQUEST_TIMEOUT_MS` (1000–120000, по умолчанию 30000), `PORT` (8080), `SUPPORT_NOTIFY_ENABLED`, `HEARTBEAT_ENABLED` (оба true), `QUEUE_MAX_ITEMS` (100), `DEDUP_MEMORY` (1000).
+Обязательные секреты/настройки: `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `INBOUND_AUTH_TOKEN`. Дополнительные: `WEBAPP_BASE_URL` (по умолчанию `http://webapp:8080`), `TELEGRAM_API_BASE_URL` (по умолчанию `https://api.telegram.org`; на проде из РФ `api.telegram.org` режется по SNI, поэтому в `/opt/rawrter-tg-bot/.env` включён исходящий HTTP-прокси Node 24 через `NODE_USE_ENV_PROXY=1`, `HTTPS_PROXY` и `NO_PROXY=127.0.0.1,localhost,webapp`), `TELEGRAM_POLLING_ENABLED` (по умолчанию `true`; `false`/`0`/`no`/`off` отключает long polling), `TELEGRAM_POLL_TIMEOUT_SECONDS` (по умолчанию 25, допустимо 0–50; некорректное значение → 25), `TELEGRAM_REQUEST_TIMEOUT_MS` (1000–120000, по умолчанию 30000), `PORT` (8080), `SUPPORT_NOTIFY_ENABLED`, `MARKETING_NOTIFY_ENABLED` (оба true; независимы друг от друга), `HEARTBEAT_ENABLED` (true), `QUEUE_MAX_ITEMS` (100), `DEDUP_MEMORY` (1000).
 
 - Отдельную БД для бота не создаём. Будущий доступ к существующей `openrussiarouter` — только чтение по отдельной задаче; сейчас данные поступают через HTTP WebApp.
 - Очередь, дедупликация и флаг утреннего отчёта — в памяти. Рестарт теряет незавершённые задания и может повторить отчёт. Чтение бизнес-данных из БД НЕ восстанавливает историю доставки и НЕ заменяет outbox.
@@ -42,6 +44,7 @@ bash test-deploy.sh
 - Сохранённая особенность серверной версии: `supportSentToday`/`lastSupportSentAt` учитывают ВСЕ четыре типа событий, хотя технический отчёт подписывает их как обращения. Счётчики обнуляются в 00:00 UTC и при рестарте; время последнего уведомления сохраняется между сутками, но не рестартами. Нужна отдельная корректировка семантики.
 - Успешный health не доказывает доступность WebApp/Telegram. Сводка `daily-summary` доверяет JSON WebApp без runtime-валидации (известный пробел), а ответы `/internal/bot/nodes*` бот валидирует защитно. При `TELEGRAM_POLL_TIMEOUT_SECONDS=0` polling после пустых ответов опрашивает Telegram без паузы; штатно используется 25 с.
 - BOT-002/BOT-003 не закрыты этим переносом: устойчивость финансовых уведомлений не реализована.
+- `MARKETING_NOTIFY_ENABLED=false`/`0`/`no`/`off` отключает только `POST /v1/events/marketing-report` (503 `notifications_disabled`); `/healthz` из-за этого не переходит в `degraded`, а `SUPPORT_NOTIFY_ENABLED` на маркетинговый маршрут не влияет. Маркетинговый отчёт — сервисное событие, Telegram-команды для него нет.
 
 ## GitHub и обновление production
 

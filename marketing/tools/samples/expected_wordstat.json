@@ -1,0 +1,22 @@
+{
+  "schema": "rawrter.marketing.wordstat.v1",
+  "source": "wordstat_export_import",
+  "region": "225",
+  "period": "2026-11-01..2026-11-30",
+  "queries": [
+    {
+      "phrase": "api для llm",
+      "shows": 1200
+    },
+    {
+      "phrase": "нейросеть через api",
+      "shows": 450
+    },
+    {
+      "phrase": "api ключ",
+      "shows": 90
+    }
+  ],
+  "total_shows": 1740,
+  "note": "импорт выгрузки; это не запрос к платному API и не подтверждение квот"
+}

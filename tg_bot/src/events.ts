@@ -9,7 +9,23 @@ export const EVENT_LIMITS = {
   messageMax: 5000,
   modelMax: 128,
   providerMax: 64,
+  marketingSummaryMax: 800,
 } as const;
+
+export const MARKETING_REPORT_TYPES = [
+  'health',
+  'daily_summary',
+  'spend_check',
+  'weekly_review',
+  'monthly_economics',
+  'alert',
+] as const;
+
+export type MarketingReportType = (typeof MARKETING_REPORT_TYPES)[number];
+
+export const MARKETING_REPORT_SEVERITIES = ['info', 'warning', 'critical'] as const;
+
+export type MarketingReportSeverity = (typeof MARKETING_REPORT_SEVERITIES)[number];
 
 export interface SupportTicketPayload {
   email: string;
@@ -82,12 +98,27 @@ export interface PaymentCreatedEvent {
   payload: PaymentCreatedPayload;
 }
 
+export interface MarketingReportPayload {
+  reportType: MarketingReportType;
+  period: string;
+  summary: string;
+  severity: MarketingReportSeverity;
+}
+
+export interface MarketingReportEvent {
+  id: string;
+  type: 'marketing_report';
+  occurredAt: string;
+  payload: MarketingReportPayload;
+}
+
 export type BotEvent =
   | SupportTicketEvent
   | UserRegisteredEvent
   | TopUpCompletedEvent
   | FirstApiRequestEvent
-  | PaymentCreatedEvent;
+  | PaymentCreatedEvent
+  | MarketingReportEvent;
 
 export interface FieldError {
   field: string;
@@ -110,6 +141,46 @@ function readNumber(value: unknown): number | null {
   }
   return null;
 }
+
+function isMarketingReportType(value: string): value is MarketingReportType {
+  return (MARKETING_REPORT_TYPES as readonly string[]).includes(value);
+}
+
+function isMarketingReportSeverity(value: string): value is MarketingReportSeverity {
+  return (MARKETING_REPORT_SEVERITIES as readonly string[]).includes(value);
+}
+
+function isValidMarketingPeriod(value: string): boolean {
+  const monthMatch = /^(\d{4})-(\d{2})$/.exec(value);
+  if (monthMatch !== null) {
+    const year = Number(monthMatch[1]);
+    const month = Number(monthMatch[2]);
+    return year >= 1 && year <= 9999 && month >= 1 && month <= 12;
+  }
+
+  const dateMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (dateMatch !== null) {
+    const year = Number(dateMatch[1]);
+    const month = Number(dateMatch[2]);
+    const day = Number(dateMatch[3]);
+    if (year < 1 || year > 9999 || month < 1 || month > 12 || day < 1) return false;
+    const date = new Date(0);
+    date.setUTCHours(0, 0, 0, 0);
+    date.setUTCFullYear(year, month - 1, day);
+    return (
+      date.getUTCFullYear() === year &&
+      date.getUTCMonth() === month - 1 &&
+      date.getUTCDate() === day
+    );
+  }
+
+  return false;
+}
+
+const MARKETING_PAYLOAD_KEYS = new Set(['reportType', 'period', 'summary', 'severity']);
+const MARKETING_EMAIL_PATTERN = /\S+@\S+\.\S+/;
+const MARKETING_TOKEN_PATTERN = /[A-Za-z0-9_-]{32,}/;
+const MARKETING_CONTROL_PATTERN = /[\u0000-\u0009\u000B-\u001F\u007F-\u009F]/;
 
 export function parseSupportTicketEvent(input: unknown): ParseResult<SupportTicketEvent> {
   if (typeof input !== 'object' || input === null || Array.isArray(input)) {
@@ -394,6 +465,104 @@ export function parsePaymentCreatedEvent(input: unknown): ParseResult<PaymentCre
           type: 'payment_created',
           occurredAt,
           payload: { email, amountRub, creditedUsd, provider },
+        },
+      };
+    }
+  }
+
+  return { ok: false, errors };
+}
+
+export function parseMarketingReportEvent(input: unknown): ParseResult<MarketingReportEvent> {
+  if (typeof input !== 'object' || input === null || Array.isArray(input)) {
+    return { ok: false, errors: [{ field: 'body', reason: 'ожидается объект события' }] };
+  }
+  const obj = input as Record<string, unknown>;
+  const errors: FieldError[] = [];
+
+  const id = readString(obj.id);
+  if (id === null || id.length === 0) errors.push({ field: 'id', reason: 'обязательная строка' });
+  else if (id.length > EVENT_LIMITS.idMax) errors.push({ field: 'id', reason: `длина больше ${EVENT_LIMITS.idMax}` });
+
+  if (obj.type !== 'marketing_report') {
+    errors.push({ field: 'type', reason: "допустимо только 'marketing_report'" });
+  }
+
+  const occurredAt = readString(obj.occurredAt);
+  if (occurredAt === null || occurredAt.length === 0) {
+    errors.push({ field: 'occurredAt', reason: 'обязательная строка' });
+  } else if (occurredAt.length > EVENT_LIMITS.occurredAtMax || Number.isNaN(Date.parse(occurredAt))) {
+    errors.push({ field: 'occurredAt', reason: 'ожидается корректная дата в ISO 8601' });
+  }
+
+  if (typeof obj.payload !== 'object' || obj.payload === null || Array.isArray(obj.payload)) {
+    errors.push({ field: 'payload', reason: 'ожидается объект payload' });
+  } else {
+    const payloadObj = obj.payload as Record<string, unknown>;
+
+    for (const key of Object.keys(payloadObj)) {
+      if (!MARKETING_PAYLOAD_KEYS.has(key)) {
+        errors.push({ field: `payload.${key}`, reason: 'неизвестное поле' });
+      }
+    }
+
+    const reportTypeRaw = readString(payloadObj.reportType);
+    const reportType = reportTypeRaw !== null && isMarketingReportType(reportTypeRaw) ? reportTypeRaw : null;
+    if (reportType === null) {
+      errors.push({
+        field: 'payload.reportType',
+        reason: `допустимо только ${MARKETING_REPORT_TYPES.join(', ')}`,
+      });
+    }
+
+    const period = readString(payloadObj.period) ?? '';
+    if (period.length === 0) {
+      errors.push({ field: 'payload.period', reason: 'обязательная строка' });
+    } else if (!isValidMarketingPeriod(period)) {
+      errors.push({ field: 'payload.period', reason: 'ожидается YYYY-MM-DD или YYYY-MM' });
+    }
+
+    const summary = readString(payloadObj.summary) ?? '';
+    if (summary.length === 0) {
+      errors.push({ field: 'payload.summary', reason: 'обязательная строка' });
+    } else {
+      if (summary.length > EVENT_LIMITS.marketingSummaryMax) {
+        errors.push({ field: 'payload.summary', reason: `длина больше ${EVENT_LIMITS.marketingSummaryMax}` });
+      }
+      if (MARKETING_EMAIL_PATTERN.test(summary)) {
+        errors.push({ field: 'payload.summary', reason: 'email-адреса запрещены' });
+      }
+      if (MARKETING_TOKEN_PATTERN.test(summary)) {
+        errors.push({ field: 'payload.summary', reason: 'похожие на секреты последовательности запрещены' });
+      }
+      if (MARKETING_CONTROL_PATTERN.test(summary)) {
+        errors.push({ field: 'payload.summary', reason: 'управляющие символы запрещены (кроме \\n)' });
+      }
+    }
+
+    const severityRaw = readString(payloadObj.severity);
+    const severity = severityRaw !== null && isMarketingReportSeverity(severityRaw) ? severityRaw : null;
+    if (severity === null) {
+      errors.push({
+        field: 'payload.severity',
+        reason: `допустимо только ${MARKETING_REPORT_SEVERITIES.join(', ')}`,
+      });
+    }
+
+    if (
+      errors.length === 0 &&
+      id !== null &&
+      occurredAt !== null &&
+      reportType !== null &&
+      severity !== null
+    ) {
+      return {
+        ok: true,
+        event: {
+          id,
+          type: 'marketing_report',
+          occurredAt,
+          payload: { reportType, period, summary, severity },
         },
       };
     }

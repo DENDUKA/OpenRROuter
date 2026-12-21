@@ -11,6 +11,8 @@ export interface BotConfig {
   inboundAuthToken: string;
   webappBaseUrl: string;
   supportNotifyEnabled: boolean;
+  /** Отдельный флаг маркетинговых отчётов; не связан с supportNotifyEnabled. */
+  marketingNotifyEnabled: boolean;
   heartbeatEnabled: boolean;
   /** Long polling входящих Telegram updates (меню и выбор ноды). По умолчанию включён. */
   telegramPollingEnabled: boolean;
@@ -66,6 +68,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ConfigResult {
       inboundAuthToken,
       webappBaseUrl,
       supportNotifyEnabled: parseBool(env.SUPPORT_NOTIFY_ENABLED, true),
+      marketingNotifyEnabled: parseBool(env.MARKETING_NOTIFY_ENABLED, true),
       heartbeatEnabled: parseBool(env.HEARTBEAT_ENABLED, true),
       telegramPollingEnabled: parseBool(env.TELEGRAM_POLLING_ENABLED, true),
       telegramPollTimeoutSeconds: clampInt(env.TELEGRAM_POLL_TIMEOUT_SECONDS, 0, 50, 25),

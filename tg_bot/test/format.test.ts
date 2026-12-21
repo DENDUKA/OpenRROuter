@@ -1,17 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import {
+  MARKETING_SUMMARY_TRUNCATION_NOTE,
   TELEGRAM_MESSAGE_LIMIT,
   TRUNCATION_NOTE,
   formatDailySummaryMessage,
   formatDailySummaryMessages,
   formatEventNotification,
   formatFirstApiRequestNotification,
+  formatMarketingReportNotification,
   formatPaymentCreatedNotification,
   formatRegistrationNotification,
   formatSupportNotification,
   formatTopUpNotification,
 } from '../src/format.js';
-import type { SupportTicketEvent } from '../src/events.js';
+import type { MarketingReportEvent, SupportTicketEvent } from '../src/events.js';
 
 function makeEvent(overrides: Partial<SupportTicketEvent['payload']>): SupportTicketEvent {
   return {
@@ -134,6 +136,51 @@ describe('formatPaymentCreatedNotification', () => {
       },
     });
     expect(dispatched).toBe(text);
+  });
+});
+
+describe('formatMarketingReportNotification', () => {
+  const marketingEvent: MarketingReportEvent = {
+    id: 'mkt-1',
+    type: 'marketing_report',
+    occurredAt: '2026-12-20T09:00:00Z',
+    payload: {
+      reportType: 'weekly_review',
+      period: '2026-12-14',
+      summary: 'Расход 5 000 ₽, 42 клика, CPA 119 ₽',
+      severity: 'warning',
+    },
+  };
+
+  it('формирует сообщение с заголовком, периодом, важностью и summary', () => {
+    const text = formatMarketingReportNotification(marketingEvent);
+    expect(text).toContain('📊 Маркетинг Rawrter — weekly_review');
+    expect(text).toContain('Период: 2026-12-14');
+    expect(text).toContain('Важность: warning');
+    expect(text).toContain('Расход 5 000 ₽, 42 клика, CPA 119 ₽');
+    expect(text.length).toBeLessThanOrEqual(TELEGRAM_MESSAGE_LIMIT);
+  });
+
+  it('подключён к formatEventNotification', () => {
+    expect(formatEventNotification(marketingEvent)).toBe(formatMarketingReportNotification(marketingEvent));
+  });
+
+  it('не содержит email-адресов даже при ручной подстановке', () => {
+    const text = formatMarketingReportNotification({
+      ...marketingEvent,
+      payload: { ...marketingEvent.payload, summary: 'Пишите на user@example.com для деталей' },
+    });
+    expect(text).not.toMatch(/\S+@\S+\.\S+/);
+    expect(text).not.toContain('user@example.com');
+  });
+
+  it('ограничивает итоговое сообщение лимитом Telegram', () => {
+    const text = formatMarketingReportNotification({
+      ...marketingEvent,
+      payload: { ...marketingEvent.payload, summary: 'т'.repeat(5000) },
+    });
+    expect(text.length).toBeLessThanOrEqual(TELEGRAM_MESSAGE_LIMIT);
+    expect(text.endsWith(MARKETING_SUMMARY_TRUNCATION_NOTE)).toBe(true);
   });
 });
 

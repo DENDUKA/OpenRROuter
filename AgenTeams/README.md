@@ -57,3 +57,15 @@
     - id: orr-team-compact-after-report
       name: <file URL обработчика в твоём клоне OpenRussiaRouter>
 ```
+
+## Профиль `orr-marketing`
+
+Маркетинговая команда Rawrter описана отдельным профилем [orr-marketing.profile.yml](orr-marketing.profile.yml): капитан и шесть специалистов (`market-research`, `direct-specialist`, `marketing-analyst`, `b2b-marketer`, `creative`, `marketing-auditor`). Исходные инструкции ролей — в [marketing/](marketing/), команды и ограничения — в [marketing/README.md](../marketing/README.md), методики — в [marketing/playbooks/](../marketing/playbooks/). Профиль `orr-team` не изменяется; DSH-лимит проверяется отдельно для каждого профиля.
+
+Первый этап — только чтение и подготовка без рекламных расходов: рабочий Директ доступен адаптеру лишь для чтения, изменения согласует владелец через `marketing/tools/approve.ps1`. Общее состояние Codex и DSH — в `%LOCALAPPDATA%\Rawrter\Marketing` (вне Git). Пример запуска:
+
+```text
+/agent-teams --profile orr-marketing Проверь подключения маркетинга без расходов и запиши результат в общую карточку
+```
+
+В Codex вход — навык `$orr-marketing`; роли зарегистрированы в `.codex/agents/*.toml`. Подробности и статус приёмки: [marketing/STATUS.md](../marketing/STATUS.md).

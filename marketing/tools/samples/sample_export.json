@@ -1,0 +1,110 @@
+{
+  "schema": "rawrter.marketing.export.v1",
+  "period": {
+    "from": "2026-11-01",
+    "to": "2026-12-20"
+  },
+  "sources": {
+    "b2b": {
+      "status": "connected"
+    }
+  },
+  "events": [
+    {
+      "actor": "actor_search",
+      "kind": "ad_click",
+      "event_id": "c1",
+      "at": "2026-12-08T12:00:00+00:00",
+      "campaign": "Search"
+    },
+    {
+      "actor": "actor_search",
+      "kind": "ad_click",
+      "event_id": "c2",
+      "at": "2026-12-15T12:00:00+00:00",
+      "campaign": "Retarget"
+    },
+    {
+      "actor": "actor_search",
+      "kind": "ad_click",
+      "event_id": "c3",
+      "at": "2026-12-16T12:00:00+00:00",
+      "campaign": "Retarget"
+    },
+    {
+      "actor": "actor_search",
+      "kind": "payment",
+      "event_id": "p1",
+      "at": "2026-12-17T12:00:00+00:00",
+      "rub": "5000"
+    },
+    {
+      "actor": "actor_multi",
+      "kind": "ad_click",
+      "event_id": "c4",
+      "at": "2026-11-30T12:00:00+00:00",
+      "campaign": "Search"
+    },
+    {
+      "actor": "actor_multi",
+      "kind": "payment",
+      "event_id": "p2",
+      "at": "2026-12-10T12:00:00+00:00",
+      "rub": "1000"
+    },
+    {
+      "actor": "actor_multi",
+      "kind": "payment",
+      "event_id": "p3",
+      "at": "2026-12-15T12:00:00+00:00",
+      "rub": "3000"
+    },
+    {
+      "actor": "actor_organic",
+      "kind": "payment",
+      "event_id": "p4",
+      "at": "2026-12-18T12:00:00+00:00",
+      "rub": "2000"
+    },
+    {
+      "actor": "actor_refund",
+      "kind": "payment",
+      "event_id": "p5",
+      "at": "2026-12-12T12:00:00+00:00",
+      "rub": "500"
+    },
+    {
+      "actor": "actor_refund",
+      "kind": "refund",
+      "event_id": "r1",
+      "at": "2026-12-13T12:00:00+00:00",
+      "rub": "-500"
+    },
+    {
+      "actor": "company_1",
+      "kind": "b2b_lead",
+      "event_id": "l1",
+      "at": "2026-12-11T12:00:00+00:00"
+    },
+    {
+      "actor": "company_1",
+      "kind": "b2b_invoice",
+      "event_id": "i1",
+      "at": "2026-12-12T12:00:00+00:00"
+    },
+    {
+      "actor": "company_1",
+      "kind": "company_payment",
+      "event_id": "cp1",
+      "at": "2026-12-13T12:00:00+00:00",
+      "rub": "10000"
+    },
+    {
+      "actor": "company_1",
+      "kind": "company_payment",
+      "event_id": "cp2",
+      "at": "2026-12-14T12:00:00+00:00",
+      "rub": "5000"
+    }
+  ]
+}

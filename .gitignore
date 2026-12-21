@@ -57,6 +57,9 @@ node_modules/
 /graphify-out/cache
 /src/graphify-out/cache
 /tools
+# Python-кэши маркетинговых инструментов и тестов
+__pycache__/
+*.pyc
 
 # --- Мусор от merge/rebase и редакторские бэкапы ---
 *.orig

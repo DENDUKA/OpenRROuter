@@ -1,0 +1,131 @@
+{
+  "schema": "rawrter.marketing.aggregate.v1",
+  "period": {
+    "from": "2026-11-01",
+    "to": "2026-12-20"
+  },
+  "minimum_group": 1,
+  "generated_at": "2026-12-21T11:20:05.629896+00:00",
+  "as_of": "2026-12-20T23:59:59.999999+00:00",
+  "sources": {
+    "trusted_export": {
+      "schema": "rawrter.marketing.export.v1",
+      "events": 14
+    },
+    "b2b": {
+      "status": "connected"
+    },
+    "costs": {
+      "status": "unavailable: supplier_actual_costs_not_loaded"
+    },
+    "revenue": {
+      "status": "unavailable: topups_are_not_service_revenue"
+    },
+    "ad_spend": {
+      "status": "provided_in_trusted_environment"
+    }
+  },
+  "summary": {
+    "actors_total": 5,
+    "actors_by_event": {
+      "b2b_invoice": 1,
+      "b2b_lead": 1,
+      "first_company_payment": 1,
+      "first_payment": 4,
+      "repeat_company_payment": 1,
+      "repeat_payment": 1
+    },
+    "net_deposits_rub": "11000.00",
+    "net_company_deposits_rub": "15000.00",
+    "refunds_note": "refunds subtract from net deposits of the same kind",
+    "attribution": {
+      "first": [
+        {
+          "kind": "payment",
+          "campaign": "Search",
+          "actors": 2,
+          "payments": 3,
+          "amount_rub": "9000.00"
+        }
+      ],
+      "last": [
+        {
+          "kind": "payment",
+          "campaign": "Retarget",
+          "actors": 1,
+          "payments": 1,
+          "amount_rub": "5000.00"
+        },
+        {
+          "kind": "payment",
+          "campaign": "Search",
+          "actors": 1,
+          "payments": 2,
+          "amount_rub": "4000.00"
+        }
+      ],
+      "assist": [
+        {
+          "kind": "payment",
+          "campaign": "Search",
+          "actors": 1,
+          "payments": 1,
+          "amount_rub": "5000.00"
+        }
+      ],
+      "unattributed": {
+        "company_payment": {
+          "actors": 1,
+          "payments": 2,
+          "amount_rub": "15000.00"
+        },
+        "payment": {
+          "actors": 2,
+          "payments": 2,
+          "amount_rub": "2000.00"
+        }
+      },
+      "note": "model rows overlap; do not sum them; net_deposits_rub is the single financial total"
+    },
+    "cac_rub": "1250.00",
+    "cac_reason": null,
+    "ltv_observed_rub": "2750.00",
+    "ltv_basis": "average net deposits over the observed period; not a lifetime forecast",
+    "retention": {
+      "d1": {
+        "days": 1,
+        "eligible_actors": 4,
+        "retained_actors": 0,
+        "rate": 0.0,
+        "note": "among payers with a completed observation window"
+      },
+      "d7": {
+        "days": 7,
+        "eligible_actors": 2,
+        "retained_actors": 0,
+        "rate": 0.0,
+        "note": "among payers with a completed observation window"
+      },
+      "d30": {
+        "days": 30,
+        "eligible_actors": null,
+        "retained_actors": null,
+        "rate": null,
+        "note": "completed observation window too small or missing"
+      }
+    },
+    "actual_costs_rub": null,
+    "service_revenue_rub": null,
+    "profit_rub": null,
+    "profit_reason": "actual supplier costs or service revenue unavailable",
+    "b2b_sales": {
+      "status": "connected"
+    },
+    "coverage_notes": [
+      "empty and suppressed groups do not imply zero",
+      "payments and refunds are counted once in net deposits; attribution rows are overlapping views",
+      "top-ups are balance cash, not recognized service revenue",
+      "attribution window: 30 days before first payment of each actor"
+    ]
+  }
+}

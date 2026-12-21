@@ -58,6 +58,13 @@ It is never a union or the capability of the first fallback. The accompanying
        - результаты и цифры (клики, CTR, CPA, конверсии, бюджет);
        - что пошло не так (ошибки, нецелевой расход, баги, отказы модерации);
        - выводы и рекомендации для будущих запусков агентов.
+- **Команда `orr-marketing` (первый этап, без расходов):** профиль DSH `AgenTeams/orr-marketing.profile.yml` (капитан + 6 ролей) и роли Codex `.codex/agents/*.toml`, исходники ролей — `AgenTeams/marketing/`, методы — `marketing/playbooks/`, навыки — `.agents/skills/orr-*` и закреплённые MIT-навыки Marketing Skills. Путеводитель — `marketing/README.md`, проверки — `marketing/STATUS.md`.
+  - Общее состояние обеих сред — вне Git: `%LOCALAPPDATA%\Rawrter\Marketing` (`workflow.sqlite3`, `approvals.sqlite3`, `reports/`, `aggregates/`, `drafts/`, `credentials/*.dpapi`, `backups/`). Секреты — только DPAPI, в репозиторий/отчёты не попадают; ключ согласования не передаётся MCP-процессу.
+  - MCP `orr-marketing` (`marketing/tools/server.py`, регистрация: `.codex/config.toml` → `orr_marketing`; DSH → `mcp-orr-marketing`; исходный широкий `yandex-ads-mcp` в DSH отключён): кабинет `denduka`, счётчик `111582266`, книга `13SKNgGLNRFUh49GpXY8tIqnImAmug4kgghkb0P2y5ng` зашиты. Только чтение источников + локальные задачи/черновики/запросы на изменение. Записи в Директ, произвольный URL/SQL и выбор кабинета отсутствуют.
+  - **Инвариант расходов:** согласование изменения — только владелец через `marketing/tools/approve.ps1` (одноразовое, HMAC-подпись, привязано к версии-хешу, сроку; `confirm=true` без токена отклоняется; параметры изменены — согласование недействительно). Выполнение в рабочем Директе на первом этапе запрещено кодом; тестовый транспорт — только в unit-тестах.
+  - Данные: атрибуция first/last/assist раздельно, каждый платёж в финансовом итоге один раз, непривязанные оплаты отдельно, группы < 5 скрыты, `null`/«недоступно» ≠ 0. Пополнения ≠ выручка услуг; прибыль/маржа/ROMI без фактических расходов не считаются.
+  - Расписание: Планировщик Windows, задание «ORR Marketing Daily Health» на 10:00 локального времени (= 09:00 МСК); первый этап — только техническая проверка источников, расходные проверки и рекомендации выключены. Пропущенные дни помечаются `late: true`, повторный запуск за период не создаёт дубль. Отправка в бот (`marketing_report`, `POST /v1/events/marketing-report`) включается только `ORR_MARKETING_SEND_ENABLED=1`; статусы `pending/sent/failed/unknown`, `unknown` требует ручной сверки; токен Telegram-бота на ПК не хранится.
+  - Неподтверждённые подключения и решения владельца (2026-12-21): Google Sheets API — токен пока не выдан (задача №2); платный Wordstat API — сервисный аккаунт `orr-marketing-wordstat` (роль `search-api.webSearch.user`), API-ключ и `folderId` созданы и лежат в DPAPI, но тест вернул HTTP 403: в организации нет платёжного аккаунта (нужна карта владельца), лимит не согласован (задача №3 blocked); живая выгрузка `rawrter.marketing.export.v1` → `rawrter-analytics` — источник уточняется (задача №4); выкладка обновлённого бота — **отложена**, без отдельного поручения не выкатывать (задача №5, blocked); отдельная учётная запись Windows для фоновых задач — ожидает решения (задача №6). Не обозначать их как подключённые.
 
 ## Agent harness (`.opencode/`)
 
@@ -477,7 +484,10 @@ OpenAI-совместимый LLM-шлюз с $-биллингом: .NET 8 ми�
 TypeScript/Node.js 24/Fastify, отдельный Compose-проект `rawrter-tg-bot`, не .NET-библиотека.
 Перед правками читать `tg_bot/AGENTS.md` и `tg_bot/README.md`; обязательны npm typecheck/test/build.
 Бот принимает Support/registration/topup/first-api-request/payment-created и получает суточную сводку через
-закрытый HTTP API WebApp. Меню бота содержит одну команду `quotas` — «Получить квоты провайдеров подключенных к нодам»:
+закрытый HTTP API WebApp. Для маркетингового окружения добавлен `POST /v1/events/marketing-report`
+(тип `marketing_report`: `reportType`, `period`, `severity`, `summary` до 800 символов; Bearer
+`INBOUND_AUTH_TOKEN`, фиксированный получатель `TELEGRAM_CHAT_ID`, запрет email/токеноподобных строк;
+включается `MARKETING_NOTIFY_ENABLED`, по умолчанию true). Меню бота содержит одну команду `quotas` — «Получить квоты провайдеров подключенных к нодам»:
 long polling `getUpdates` принимает updates только из чата `TELEGRAM_CHAT_ID`, по команде бот присылает
 inline-кнопки нод, а по выбранной ноде — сводку остатков квот провайдеров из
 `/internal/bot/nodes` и `/internal/bot/nodes/{nodeId}/provider-quotas`. В сводке для `antigravity` показываются только summary-квоты `gemini_weekly` и `gemini_session` (при отсутствии обеих — все квоты), остальные провайдеры выводятся полностью. Ошибки WebApp и Telegram деградируют

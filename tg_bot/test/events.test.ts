@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   EVENT_LIMITS,
+  MARKETING_REPORT_SEVERITIES,
+  MARKETING_REPORT_TYPES,
   parseFirstApiRequestEvent,
+  parseMarketingReportEvent,
   parsePaymentCreatedEvent,
   parseSupportTicketEvent,
   parseTopUpCompletedEvent,
@@ -207,5 +210,215 @@ describe('parsePaymentCreatedEvent', () => {
 
   it('отклоняет некорректный email', () => {
     expect(parsePaymentCreatedEvent({ ...validPayment, payload: { ...validPayment.payload, email: 'bad' } }).ok).toBe(false);
+  });
+});
+
+describe('parseMarketingReportEvent', () => {
+  const validMarketing = {
+    id: 'mkt-1',
+    type: 'marketing_report',
+    occurredAt: '2026-12-20T09:00:00Z',
+    payload: {
+      reportType: 'daily_summary',
+      period: '2026-12-20',
+      summary: 'Расход 1200 ₽, 15 кликов, CPA 80 ₽',
+      severity: 'info',
+    },
+  };
+
+  it('принимает валидное событие и обрезает пробелы summary', () => {
+    const res = parseMarketingReportEvent({
+      ...validMarketing,
+      payload: { ...validMarketing.payload, summary: '  Расход 1200 ₽  ' },
+    });
+    expect(res.ok).toBe(true);
+    if (res.ok) {
+      expect(res.event.type).toBe('marketing_report');
+      expect(res.event.payload).toEqual({
+        reportType: 'daily_summary',
+        period: '2026-12-20',
+        summary: 'Расход 1200 ₽',
+        severity: 'info',
+      });
+    }
+  });
+
+  it('принимает все reportType, severity и период YYYY-MM', () => {
+    for (const reportType of MARKETING_REPORT_TYPES) {
+      for (const severity of MARKETING_REPORT_SEVERITIES) {
+        const res = parseMarketingReportEvent({
+          ...validMarketing,
+          payload: { ...validMarketing.payload, reportType, severity, period: '2026-12' },
+        });
+        expect(res.ok).toBe(true);
+      }
+    }
+  });
+
+  it('принимает граничные id, occurredAt и summary, а также 31-символьную последовательность', () => {
+    const res = parseMarketingReportEvent({
+      ...validMarketing,
+      id: 'i'.repeat(EVENT_LIMITS.idMax),
+      payload: {
+        ...validMarketing.payload,
+        summary: 'т'.repeat(EVENT_LIMITS.marketingSummaryMax),
+      },
+    });
+    expect(res.ok).toBe(true);
+    expect(
+      parseMarketingReportEvent({
+        ...validMarketing,
+        payload: { ...validMarketing.payload, summary: 'a'.repeat(31) },
+      }).ok,
+    ).toBe(true);
+  });
+
+  it('отклоняет не-объект и чужой тип события', () => {
+    for (const input of ['x', 1, null, [validMarketing]]) {
+      expect(parseMarketingReportEvent(input).ok).toBe(false);
+    }
+    const wrongType = parseMarketingReportEvent({ ...validMarketing, type: 'support_ticket' });
+    expect(wrongType.ok).toBe(false);
+    expect(wrongType.ok === false && wrongType.errors.some((e) => e.field === 'type')).toBe(true);
+  });
+
+  it('отклоняет неизвестный reportType', () => {
+    for (const reportType of ['', 'weekly', 'unknown', null, 42]) {
+      expect(
+        parseMarketingReportEvent({
+          ...validMarketing,
+          payload: { ...validMarketing.payload, reportType },
+        }).ok,
+      ).toBe(false);
+    }
+  });
+
+  it('отклоняет неверный формат и несуществующие календарные период', () => {
+    for (const period of [
+      '',
+      '2026',
+      '2026-1',
+      '2026-1-01',
+      '2026-13',
+      '2026-00',
+      '2026-02-29',
+      '2026-13-01',
+      '2026-04-31',
+      '2026-12-32',
+      '2026/12/20',
+      '2026-12-20T00:00:00Z',
+    ]) {
+      expect(
+        parseMarketingReportEvent({
+          ...validMarketing,
+          payload: { ...validMarketing.payload, period },
+        }).ok,
+      ).toBe(false);
+    }
+    expect(
+      parseMarketingReportEvent({
+        ...validMarketing,
+        payload: { ...validMarketing.payload, period: '2024-02-29' },
+      }).ok,
+    ).toBe(true);
+  });
+
+  it('отклоняет неверную severity', () => {
+    for (const severity of ['', 'debug', 'error', 'WARNING', null]) {
+      expect(
+        parseMarketingReportEvent({
+          ...validMarketing,
+          payload: { ...validMarketing.payload, severity },
+        }).ok,
+      ).toBe(false);
+    }
+  });
+
+  it('отклоняет пустую и слишком длинную summary', () => {
+    expect(
+      parseMarketingReportEvent({
+        ...validMarketing,
+        payload: { ...validMarketing.payload, summary: '   ' },
+      }).ok,
+    ).toBe(false);
+    expect(
+      parseMarketingReportEvent({
+        ...validMarketing,
+        payload: { ...validMarketing.payload, summary: 'т'.repeat(EVENT_LIMITS.marketingSummaryMax + 1) },
+      }).ok,
+    ).toBe(false);
+  });
+
+  it('отклоняет email, токеноподобную строку и управляющие символы', () => {
+    const badSummaries = [
+      'Пишите на user@example.com',
+      'Ключ sk_live_0123456789abcdef0123456789abcdef',
+      'Обычный текст с токеном ' + 'A'.repeat(32),
+      'Строка\tс табуляцией',
+      'Строка\rс возвратом каретки',
+      'Строка\u0007со звонком',
+    ];
+    for (const summary of badSummaries) {
+      const res = parseMarketingReportEvent({
+        ...validMarketing,
+        payload: { ...validMarketing.payload, summary },
+      });
+      expect(res.ok).toBe(false);
+      if (!res.ok) {
+        expect(res.errors.some((e) => e.field === 'payload.summary')).toBe(true);
+      }
+    }
+    expect(
+      parseMarketingReportEvent({
+        ...validMarketing,
+        payload: { ...validMarketing.payload, summary: 'Первая строка\nВторая строка' },
+      }).ok,
+    ).toBe(true);
+  });
+
+  it('отклоняет неизвестные поля payload', () => {
+    for (const extra of [
+      { chatId: '-100999' },
+      { chat_id: '-100999' },
+      { rows: ['a', 'b'] },
+      { sourceRows: 'a|b' },
+    ]) {
+      const res = parseMarketingReportEvent({
+        ...validMarketing,
+        payload: { ...validMarketing.payload, ...extra },
+      });
+      expect(res.ok).toBe(false);
+      if (!res.ok) {
+        expect(res.errors.some((e) => e.field.startsWith('payload.'))).toBe(true);
+      }
+    }
+  });
+
+  it('не переносит chat id из верхнего уровня события', () => {
+    const res = parseMarketingReportEvent({
+      ...validMarketing,
+      chat_id: '-100999',
+      chatId: '-100999',
+    });
+    expect(res.ok).toBe(true);
+    if (res.ok) {
+      const event = res.event as unknown as Record<string, unknown>;
+      expect(event['chat_id']).toBeUndefined();
+      expect(event['chatId']).toBeUndefined();
+    }
+  });
+
+  it('отклоняет некорректные id и occurredAt', () => {
+    expect(parseMarketingReportEvent({ ...validMarketing, id: '' }).ok).toBe(false);
+    expect(
+      parseMarketingReportEvent({ ...validMarketing, id: 'i'.repeat(EVENT_LIMITS.idMax + 1) }).ok,
+    ).toBe(false);
+    expect(parseMarketingReportEvent({ ...validMarketing, occurredAt: 'не-дата' }).ok).toBe(false);
+    expect(
+      parseMarketingReportEvent({
+        ...validMarketing,
+        occurredAt: '2026-12-20T09:00:00Z'.padEnd(EVENT_LIMITS.occurredAtMax + 1, 'x'),
+      }).ok,
+    ).toBe(false);
   });
 });

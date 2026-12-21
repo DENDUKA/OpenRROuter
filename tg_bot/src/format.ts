@@ -5,11 +5,13 @@
 // 4) Первый API-запрос: email, модель.
 // 5) Создание платежа: email, сумма RUB и USD, способ оплаты.
 // 6) Утренняя сводка (daily digest): статистика за 24 часа.
+// 7) Маркетинговый отчёт: агрегированная сводка без персональных данных.
 // Отправляется обычным текстом: parse_mode не используется, предпросмотр ссылок отключается в транспорте.
 
 import type {
   BotEvent,
   FirstApiRequestEvent,
+  MarketingReportEvent,
   PaymentCreatedEvent,
   SupportTicketEvent,
   TopUpCompletedEvent,
@@ -18,6 +20,7 @@ import type {
 
 export const TELEGRAM_MESSAGE_LIMIT = 4096;
 export const TRUNCATION_NOTE = '… (текст обращения сокращён)';
+export const MARKETING_SUMMARY_TRUNCATION_NOTE = '… (сводка сокращена)';
 
 function truncateBody(message: string, budget: number): string {
   if (message.length <= budget) return message;
@@ -87,6 +90,27 @@ export function formatPaymentCreatedNotification(event: PaymentCreatedEvent): st
     `Сумма: ${rub} ₽ ($${usd})`,
     `Способ: ${event.payload.provider}`,
   ].join('\n');
+}
+
+function truncateMarketingSummary(header: string, summary: string): string {
+  const body = summary.replace(/\S+@\S+\.\S+/g, '[email скрыт]');
+  const full = header + body;
+  if (full.length <= TELEGRAM_MESSAGE_LIMIT) return full;
+  const note = `\n${MARKETING_SUMMARY_TRUNCATION_NOTE}`;
+  const budget = TELEGRAM_MESSAGE_LIMIT - header.length - note.length;
+  if (budget <= 0) return full.slice(0, TELEGRAM_MESSAGE_LIMIT);
+  return header + body.slice(0, budget) + note;
+}
+
+export function formatMarketingReportNotification(event: MarketingReportEvent): string {
+  const header = [
+    `📊 Маркетинг Rawrter — ${event.payload.reportType}`,
+    `Период: ${event.payload.period}`,
+    `Важность: ${event.payload.severity}`,
+    '',
+    '',
+  ].join('\n');
+  return truncateMarketingSummary(header, event.payload.summary);
 }
 
 export interface ModelUsageSummary {
@@ -237,6 +261,8 @@ export function formatEventNotification(event: BotEvent): string {
       return formatFirstApiRequestNotification(event);
     case 'payment_created':
       return formatPaymentCreatedNotification(event);
+    case 'marketing_report':
+      return formatMarketingReportNotification(event);
     case 'support_ticket':
     default:
       return formatSupportNotification(event);

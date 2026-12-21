@@ -3,3 +3,7 @@ inherit = "core"
 
 [shell_environment_policy.set]
 CLAUDE_CODE_TASK_LIST_ID = "openrussiarouter"
+
+[mcp_servers.orr_marketing]
+command = "C:\\Users\\pro\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\native\\powershell\\pwsh.EXE"
+args = ["-NoProfile", "-File", "C:\\Program\\OpenRussiaRouter\\marketing\\tools\\launch.ps1"]

@@ -7,9 +7,10 @@
 from __future__ import annotations
 
 import json
-import shutil
 import subprocess
 from typing import Any, Callable
+
+from codex_cli import resolve_codex
 
 MAX_SUMMARY_CHARS = 4000
 
@@ -20,7 +21,7 @@ def codex_comment(
     timeout_seconds: int = 90,
     runner: Callable[..., subprocess.CompletedProcess[str]] | None = None,
 ) -> dict[str, Any]:
-    codex = shutil.which("codex")
+    codex = resolve_codex()
     if codex is None:
         return {"status": "skipped", "reason": "codex_cli_unavailable"}
     safe_report = {
@@ -39,7 +40,10 @@ def codex_comment(
         "Если данных мало, напиши об этом. Данные: "
         + json.dumps(safe_report, ensure_ascii=False)[:MAX_SUMMARY_CHARS]
     )
-    args = [codex, "exec", "--sandbox", "read-only", "--skip-git-repo-check", "-"]
+    args = [
+        codex, "exec", "--sandbox", "read-only", "--skip-git-repo-check",
+        "--config", 'approval_policy="never"', "-",
+    ]
     run = runner or subprocess.run
     try:
         completed = run(
@@ -47,6 +51,8 @@ def codex_comment(
             input=prompt,
             capture_output=True,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             timeout=timeout_seconds,
             check=False,
             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),

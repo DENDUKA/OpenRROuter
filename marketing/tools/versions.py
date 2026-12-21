@@ -17,6 +17,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from codex_cli import resolve_codex
 from paths import SCHEMA_VERSION, ensure_state, state_dir
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -87,6 +88,7 @@ def snapshot() -> dict[str, Any]:
     codex_config = ROOT / ".codex" / "config.toml"
     dsh_config = Path.home() / ".dsh" / "profiles" / "desktop" / "cordis.patch.yml"
     credentials = state / "credentials"
+    codex_bin = resolve_codex()
     snapshot: dict[str, Any] = {
         "schema": "rawrter.marketing.environment.v1",
         "collected_at": datetime.now(timezone.utc).isoformat(),
@@ -94,7 +96,8 @@ def snapshot() -> dict[str, Any]:
         "python": sys.version.split()[0],
         "platform": platform.platform(),
         "node": _command(["node", "--version"]),
-        "codex_cli": _command(["codex", "--version"]),
+        "codex_cli": _command([codex_bin, "--version"]) if codex_bin else None,
+        "codex_cli_path": codex_bin,
         "git_commit": _command(["git", "rev-parse", "HEAD"], cwd=ROOT) or None,
         "configs": {
             "codex_config": {"path": str(codex_config), "sha256": _sha(codex_config)},

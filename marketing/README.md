@@ -18,6 +18,8 @@
 
 Основная сессия выполняет роль `marketing-lead` (капитан). Профильные роли — `market-research`, `direct-specialist`, `marketing-analyst`, `b2b-marketer`, `creative`, `marketing-auditor`.
 
+**Codex CLI** установлен внутри приложения ChatGPT для Windows (`OpenAI.Codex`, `resources\codex.exe`, проверено v0.179.0-alpha.5.1; вход — ChatGPT). Для запуска из консоли создана устойчивая обёртка `C:\Users\pro\.local\bin\codex.cmd` (+ `codex-locate.ps1`), которая находит актуальную версию пакета `OpenAI.Codex`; `codex --version`, `codex mcp get orr_marketing` (enabled) и `codex exec` проверены вживую. Codex видит проектные skills и 7 субагентов. Лишние глобальные ECC-навыки убраны в архив `%LOCALAPPDATA%\Rawrter\Marketing\backups\skills-trim-2026-12-21\` (325 из `~/.codex/skills`, 328 из `~/.dsh/skills`; исходник `C:\Users\pro\ECC\skills` сохранён, манифест — `skills-trim-manifest.json`); предупреждение о бюджете навыков больше не появляется. Автокомментарии в расписании по умолчанию выключены.
+
 ### DSH
 
 Выберите профиль `orr-marketing` (7 участников: капитан и шесть специалистов) или попросите капитана вести задачу через `/agent-teams --profile orr-marketing`. Профиль `orr-team` не изменён.
@@ -126,6 +128,7 @@ Remove-Item Env:YD_OAUTH_TOKEN
 - Метрика: чтение целей (33) и визитов работает; счётчик 111582266, часовой пояс Москва.
 - Google Таблица: структура добавлена в редакторской сессии владельца, исходные листы и формулы сохранены, сняты резервные копии (xlsx и копия в Drive). Формулы новых листов проверены в Google (русский разделитель аргументов `;`, на листе «Сводка» пустой месяц показывает «нет данных за месяц»). Генератор структуры — `marketing/tools/sheet_structure.py`. Чтение через API ждёт токен.
 - Wordstat: API включён; платёжный аккаунт активен, грант 4000 ₽ до 19.02.2027, месячный лимит 500 ₽ собственных денег. Тестовый `topRequests` по «api» (регион 225) успешен: 20 результатов, 20 ₽ из гранта (локальный учёт: грант использован на 20/4000 ₽, реальных денег 0). Импорт выгрузки проверен на тестовых CSV/TSV/XLSX.
+- Локальная сборка баннера (fallback, если генератор изображений недоступен): `marketing/tools/banner.py` + редактируемый SVG-шаблон `marketing/templates/banner.svg` (1200×628, без сети); проверено `tests/test_banner.py`. В DSH генератор изображений не предоставлен; в Codex отдельный инструмент генерации не проверялся — fallback работает в обеих средах через Python.
 - Rawrter-аналитика: агрегатор и тесты готовы; реальная выгрузка ещё не подключена, поэтому `rawrter_analytics` честно отвечает «aggregate is not published».
 - Расписание: задание Windows «ORR Marketing Daily Health» установлено на 10:00 локального времени (= 09:00 МСК, ПК в Europe/Saratov); ручной запуск задания сформировал отчёт за 2026-12-21 и пометил пропущенные дни как период без контроля.
 
@@ -137,7 +140,7 @@ Remove-Item Env:YD_OAUTH_TOKEN
 - Расходные проверки и рекомендации выключены до запуска кампаний и согласования лимитов: `ORR_MARKETING_EXPENSE_CHECKS_ENABLED` по умолчанию `0`.
 - Каждый запуск пишет `reports\<дата>\health.json`. Повторный запуск за тот же период не создаёт второй отчёт (SQLite `runs`).
 - После включения ПК пропущенные дни в пределах `ORR_MARKETING_BACKFILL_DAYS` (по умолчанию 14) получают отметку `late: true` и перечисляются в поле `backfill.missing_days`. Их показатели не равны нулю.
-- Автоматический комментарий `codex exec` включается `ORR_MARKETING_CODEX_COMMENT=1`. Если CLI/модель недоступны, отчёт сохраняется с `comment.status = skipped` и причиной.
+- Автоматический комментарий `codex exec` включается `ORR_MARKETING_CODEX_COMMENT=1`. Если CLI/модель недоступны, отчёт сохраняется с `comment.status = skipped` и причиной. Сейчас CLI работает (вход ChatGPT) и `comment.codex_comment` проверен вживую, но флаг **выключен** — автокомментарии не расходуют лимит ChatGPT без отдельного решения.
 - Отправка в бот включается только при `ORR_MARKETING_SEND_ENABLED=1` и наличии URL/токена. Событие `marketing_report`: `{id, type, occurredAt, payload:{reportType, period, summary, severity}}`. Статус отправки хранится локально: `pending → sent | failed | unknown`. При `unknown` повтор не делается до ручной сверки (`reconcile-send`). Токен Telegram-бота на ПК не хранится.
 
 Установка/снятие задания:
@@ -166,7 +169,7 @@ pwsh -NoProfile -File marketing\tools\launch.ps1 -Mode schedule uninstall-task
 ### Откат
 
 - Выключить расписание: `launch.ps1 -Mode schedule uninstall-task`.
-- Вернуть конфигурации: взять файлы из `backups/` (`codex.config.toml*`, `dsh.cordis.patch.yml*`) и вернуть на место; либо удалить только запись `mcp-orr-marketing` и профиль `orr-marketing` из DSH/Codex.
+- Откат конфигураций и навыков: вернуть файлы из `backups/` (`codex.config.toml*`, `dsh.cordis.patch.yml*`); убранные глобальные навыки лежат в `backups\skills-trim-2026-12-21\` (`codex-skills`, `dsh-skills`, манифест `skills-trim-manifest.json`) — переместить нужные папки/ junctions обратно в `%USERPROFILE%\.codex\skills` / `%USERPROFILE%\.dsh\skills`; либо удалить только запись `mcp-orr-marketing` и профиль `orr-marketing` из DSH/Codex.
 - Google Таблица: восстановление из `backup/google-sheet-2026-12-21.xlsx` и копии в Google Drive «ORR таблица — копия до маркетинга 2026-12-21»; новые листы можно удалить, исходные не менялись.
 - История отчётов и журнал остаются в `%LOCALAPPDATA%\Rawrter\Marketing` и не удаляются при откате.
 

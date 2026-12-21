@@ -6,7 +6,7 @@
 ## Итог
 
 Первый этап (подготовка окружения без запуска маркетинга) выполнен в объёме, доступном на этом ПК.  
-**Готово:** роли и профили, навыки, методы, MCP-адаптер только для чтения, общие задачи/журнал/согласования, агрегатор и проверки, расписание Windows, структура Google Таблицы, локальная модель доставки в бота, Wordstat API (в пределах бюджета).
+**Готово:** роли и профили, навыки, методы, MCP-адаптер только для чтения, общие задачи/журнал/согласования, агрегатор и проверки, расписание Windows, структура Google Таблицы, локальная модель доставки в бота, Wordstat API (в пределах бюджета), Codex CLI из приложения ChatGPT (подключён и проверен вживую).
 
 **Ожидает владельца/сервера** (не считается подключённым): Google Sheets API, живая выгрузка Rawrter-аналитики, выкладка бота и контрольная отправка, отдельная учётная запись Windows для фоновых задач.
 
@@ -14,7 +14,7 @@
 
 | Что | Команда/инструмент | Результат | Доказательство |
 | --- | --- | --- | --- |
-| Версии окружения | `launch.ps1 -Mode versions` | снят снимок: Python 3.14.0, Node v24.11.0, Codex CLI не найден в PATH, commit `0f491fa8`, профили DSH (orr-team 10 чел., orr-marketing 6 специалистов + капитан), `mcp-yandex-ads` disabled, `mcp-orr-marketing` включён | `%LOCALAPPDATA%\Rawrter\Marketing\backups\versions-latest.json` |
+| Версии окружения | `launch.ps1 -Mode versions` / `versions.snapshot()` | снят снимок: Python 3.14.0, Node v24.11.0, **Codex CLI `codex-cli 0.179.0-alpha.5.1`** (внутри ChatGPT `OpenAI.Codex 26.1215.2850.0`, обёртка `C:\Users\pro\.local\bin\codex.cmd`; вход ChatGPT), commit `0f491fa8`, профили DSH (orr-team 10 чел., orr-marketing 6 специалистов + капитан), `mcp-yandex-ads` disabled, `mcp-orr-marketing` включён | `%LOCALAPPDATA%\Rawrter\Marketing\backups\versions-latest.json` |
 | Директ: чтение кампаний | `direct_campaigns` (MCP) / probe | **OK**: 3 кампании (2 ARCHIVED, 1 DRAFT/OFF), активных показов нет | `reports/2026-12-21/health.json`, лог MCP-смоука |
 | Метрика: цели | `metrika_goals` | **OK**: 33 цели счётчика 111582266 | `health.json` |
 | Метрика: визиты | `metrika_visits` текущий месяц | **OK**: данные получены, `sampled=false`; часовой пояс счётчика — Москва | `health.json` |
@@ -41,8 +41,13 @@
 | Импорт Вордстата CSV/TSV/XLSX; ошибки формата/чисел/отрицательных значений | OK | `tests/test_wordstat_import.py`, `acceptance.py` s7 |
 | Бюджет Wordstat: грант расходуется первым, лимит 500 ₽/мес собственных денег, сброс месяца, истечение гранта 19.02.2027, возврат резерва при 4xx, unknown удерживает резерв | OK | `tests/test_wordstat_budget.py` |
 | Telegram-бот: новый маршрут/валидация/дедупликация/фиксированный получатель/запрет email и токенов | OK: typecheck, 153 теста (14 файлов), build | `tg_bot/test/marketing-report.test.ts` и существующие тесты |
+| Локальная сборка баннера (fallback): SVG 1200×628, экранирование, перенос заголовка, ошибки входа | OK | `tests/test_banner.py`, `marketing/tools/banner.py`, `marketing/templates/banner.svg` |
 
-Дополнительно: `marketing/tools/tests` — **74 unit-теста**, все пройдены.  
+Дополнительно: `marketing/tools/tests` — **78 unit-тестов**, все пройдены.
+
+**Каталог навыков и Codex (аудит 2026-12-21).** В DSH видны все запланированные: проектные `orr-marketing`, `orr-wordstat`, `orr-direct`, `orr-metrika`, `orr-economics`, `orr-b2b`, `orr-creative`, `orr-marketing-review`; заимствованные `analytics`, `attribution`, `conversion-tracking`, `ad-creative`, `copywriting`, `cro`; дополнительные `market-research`, `competitive-platform-analysis`. В `orr-direct` исправлено YAML-экранирование `description` (незакавыченное двоеточие ломало разбор, и навык не попадал в каталог). Генератор изображений: в DSH инструмент не предоставлен; добавлен локальный fallback `banner.py` + `templates/banner.svg` (SVG 1200×628).
+**Codex CLI найден** внутри приложения ChatGPT (`C:\Program Files\WindowsApps\OpenAI.Codex_26.1215.2850.0_x64__2p2nqsd0c76g0\app\resources\codex.exe`, v0.179.0-alpha.5.1), вход выполнен через ChatGPT; в PATH добавлена устойчивая обёртка `C:\Users\pro\.local\bin\codex.cmd` (ищет актуальный пакет OpenAI.Codex). `codex mcp get orr_marketing` → enabled; проектные skills и 7 субагентов (`marketing-lead`, `market-research`, `direct-specialist`, `marketing-analyst`, `b2b-marketer`, `creative`, `marketing-auditor`) видны в Codex. Живой `codex exec` и `comment.codex_comment` проверены: получен валидный JSON-комментарий.
+**Чистка навыков (2026-12-21):** лишние глобальные ECC-навыки убраны в архив `%LOCALAPPDATA%\Rawrter\Marketing\backups\skills-trim-2026-12-21\` (манифест `skills-trim-manifest.json`; источник `C:\Users\pro\ECC\skills` не тронут): из `~/.codex/skills` убрано 325 (осталось `.system`, `market-research`, `competitive-platform-analysis`), из `~/.dsh/skills` — 328 (осталось `market-research`, `competitive-platform-analysis`, `coderun-cp`, `csharp-cp-perf`). Проектные 17 (`marketing/.agents` → `.agents/skills`) и общие пользовательские `~/.agents/skills` (27) оставлены. После чистки `codex exec` проходит без предупреждения о бюджете навыков; `codex debug prompt-input` перечисляет проектные навыки и `orr-direct`.
 MCP-смоук по stdio: `initialize` → `orr-marketing 1.0.0`, **23 инструмента**, чтение Директа и Метрики работает, `rawrter_analytics` честно отвечает ошибкой.
 
 ## 3. Безопасность и границы
@@ -52,7 +57,7 @@ MCP-смоук по stdio: `initialize` → `orr-marketing 1.0.0`, **23 инст
 - В отчётах и событии бота нет email, ClientID, ключей и строк исходных таблиц; группы меньше 5 скрыты; бан-поля в опубликованном агрегате отклоняются.
 - Рабочий рекламный кабинет не менялся: выполнялись только чтения.
 
-## 4. Ожидает действий владельца
+## 4. Решения владельца: выполнено и ожидает
 
 Решения владельца от 2026-12-21 и карточки в общем журнале:
 
@@ -61,7 +66,7 @@ MCP-смоук по stdio: `initialize` → `orr-marketing 1.0.0`, **23 инст
 3. **Rawrter-аналитика — задача №4.** Источник и владелец доступа уточняются. Нужна доверенная выгрузка `rawrter.marketing.export.v1` (без персональных данных) и публикация агрегата (`publish.py`); сырые события агентам не передавать.
 4. **Бот — задача №5, выкладка ОТЛОЖЕНА.** Владелец решил пока не выкатывать обновлённый `tg_bot`. Без отдельного поручения выкладку не выполнять. После поручения: выложить, задать в DPAPI `ORR_MARKETING_BOT_URL` и `ORR_MARKETING_BOT_INBOUND_TOKEN` (не токен Telegram-бота), выполнить контрольную отправку владельцу и только потом включить `ORR_MARKETING_SEND_ENABLED=1`.
 5. **Фоновая учётная запись Windows — задача №6.** Создать отдельную учётную запись с доступом только к необходимым ресурсам и перенести на неё задание «ORR Marketing Daily Health». Требуются права администратора; сейчас задание работает под текущим пользователем.
-6. **Codex CLI** не найден в PATH: автоматические комментарии `codex exec` включаются `ORR_MARKETING_CODEX_COMMENT=1` после установки/настройки CLI. Сейчас отчёт сохраняется без комментария (при включении — `comment.status=skipped`).
+6. **Codex CLI — найден и проверен.** Используется CLI из приложения ChatGPT (`OpenAI.Codex`, v0.179.0-alpha.5.1), вход через ChatGPT; обёртка `C:\Users\pro\.local\bin\codex.cmd`. `codex exec` с `--sandbox read-only` и таймаутом работает; `comment.codex_comment` вживую вернул JSON-комментарий. Автоматические комментарии в расписании **пока выключены** (`ORR_MARKETING_CODEX_COMMENT=1` не задан) — включить отдельным решением, чтобы не расходовать лимит ChatGPT без согласования. `versions.snapshot()` теперь фиксирует версию и путь Codex.
 
 ## 5. Откат
 

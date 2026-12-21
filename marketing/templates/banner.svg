@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="{{WIDTH}}" height="{{HEIGHT}}" viewBox="0 0 1200 628" role="img" aria-label="{{ARIA_LABEL}}">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0b1f33"/>
+      <stop offset="1" stop-color="#123c5a"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="628" fill="url(#bg)"/>
+  <rect x="56" y="56" width="1088" height="516" rx="28" fill="none" stroke="#4fd1c5" stroke-opacity="0.35" stroke-width="2"/>
+  <rect x="88" y="88" width="{{BADGE_WIDTH}}" height="48" rx="24" fill="#4fd1c5"/>
+  <text x="108" y="121" fill="#06232f" font-family="Segoe UI, Arial, sans-serif" font-size="24" font-weight="700">{{BADGE}}</text>
+  <text x="88" y="270" fill="#ffffff" font-family="Segoe UI, Arial, sans-serif" font-size="68" font-weight="800">{{TITLE_LINE_1}}</text>
+  <text x="88" y="350" fill="#ffffff" font-family="Segoe UI, Arial, sans-serif" font-size="68" font-weight="800">{{TITLE_LINE_2}}</text>
+  <text x="88" y="430" fill="#cfe9f5" font-family="Segoe UI, Arial, sans-serif" font-size="30">{{SUBTITLE}}</text>
+  <text x="88" y="520" fill="#8fb8cb" font-family="Segoe UI, Arial, sans-serif" font-size="24">{{FOOTER}}</text>
+</svg>

@@ -549,6 +549,8 @@ def dispatch(method: str, params: dict[str, Any]) -> Any:
 
 
 def main() -> None:
+    # MCP uses UTF-8 even when a Windows pipe inherits a legacy code page.
+    sys.stdin.reconfigure(encoding="utf-8")
     for line in sys.stdin:
         line = line.strip()
         if not line:

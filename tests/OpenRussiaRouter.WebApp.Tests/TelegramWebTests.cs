@@ -36,6 +36,7 @@ public sealed class TelegramWebTests(WebAppFactory factory) : IClassFixture<WebA
         body.Should().NotContain("telegram-widget.js");
         body.Should().NotContain("telegram-login-form");
         csp.Should().NotContain("telegram.org");
+        csp.Should().NotContain("'unsafe-eval'");
     }
 
     [Fact]
@@ -65,7 +66,8 @@ public sealed class TelegramWebTests(WebAppFactory factory) : IClassFixture<WebA
         body.Should().Contain("name=\"__RequestVerificationToken\"");
         body.Should().NotContain("TelegramInput.Hash\" value=");
         directives.Should().Contain(d => d.StartsWith("script-src ", StringComparison.Ordinal)
-                                          && d.Contains("https://telegram.org", StringComparison.Ordinal));
+                                          && d.Contains("https://telegram.org", StringComparison.Ordinal)
+                                          && d.Contains("'unsafe-eval'", StringComparison.Ordinal));
         directives.Should().Contain(d => d.StartsWith("frame-src ", StringComparison.Ordinal)
                                           && d.Contains("https://oauth.telegram.org", StringComparison.Ordinal));
     }

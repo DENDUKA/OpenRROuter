@@ -362,8 +362,9 @@ Telegram Login Widget встроен в `/login` (вход) и `/workspace/setti
 `Telegram__BotToken`/`Telegram__BotUsername`; в `deploy/compose/compose.prod.yml` они берутся из
 `TELEGRAM_LOGIN_BOT_TOKEN`/`TELEGRAM_LOGIN_BOT_USERNAME`). Оба значения обязательны: при пустом
 любом из них виджет скрыт, POST-обработчики возвращают 404, а CSP не расширяется
-(`telegram.org` в `script-src` и `oauth.telegram.org` в `frame-src` добавляются только при
-включённом входе). `Telegram:BotToken` — секрет: только env/secret, не в git и не в логах;
+(`telegram.org` и `'unsafe-eval'` в `script-src`, `oauth.telegram.org` в `frame-src`
+добавляются только при включённом входе; `'unsafe-eval'` нужен виджету, который разбирает
+`data-onauth` через `eval`). `Telegram:BotToken` — секрет: только env/secret, не в git и не в логах;
 `BotUsername` указывается без `@`.
 
 **Шаги владельца для запуска (прод-предпосылки проверены 2026-12-22, только чтение):**

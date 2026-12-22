@@ -62,8 +62,10 @@ ASP.NET Core **Razor Pages** (не Blazor) — публичный сайт, ка
   `googletagmanager.com`; Яндекс: `mc.yandex.ru|com`, `mc.webvisor.org|com`, `yastatic.net`,
   `wss://` в `connect-src`) дописываются условно по секции `Analytics` — см. раздел
   «Веб-аналитика» ниже. При заданных `Telegram:BotToken` и `Telegram:BotUsername` в
-  `script-src` добавляется `https://telegram.org`, а в `frame-src` — `https://oauth.telegram.org`;
-  с пустыми ключами CSP остаётся прежней.
+  `script-src` добавляются `https://telegram.org` и `'unsafe-eval'`, а в `frame-src` —
+  `https://oauth.telegram.org`; с пустыми ключами CSP остаётся прежней. `'unsafe-eval'` нужен
+  скрипту Telegram Login Widget: он разбирает `data-onauth` через `eval` и без разрешения падает
+  до вставки iframe.
   Это первый эшелон защиты clickjacking и второй эшелон для T-013 (XSS через markdown).
   `UseHsts` автоматически неактивен в Development.
 - **Канонизация URL** — инлайн-middleware сразу **после `UseStaticFiles`**, отдаёт 301 через
@@ -154,9 +156,10 @@ PascalCase-путь файла. Источник истины — директи
   привязан к своему аккаунту, `external_login_conflict` — к чужому, `external_login_not_found` —
   отвязывать нечего. Отдельная карточка «Telegram-канал» в этом же кабинете управляется бонусом и
   доступна не только администратору — см. раздел «Бонус за Telegram-канал» ниже.
-- **CSP и POST.** При включённом Telegram в CSP добавляются `https://telegram.org` (`script-src`)
-  и `https://oauth.telegram.org` (`frame-src`); при пустых ключах политика не меняется.
-  Виджет и скрытые формы отправляются обычным POST Razor Pages: antiforgery-токен добавляется
+- **CSP и POST.** При включённом Telegram в CSP добавляются `https://telegram.org` и
+  `'unsafe-eval'` (`script-src`), а также `https://oauth.telegram.org` (`frame-src`); при пустых
+  ключах политика не меняется. `'unsafe-eval'` обязателен самому `telegram-widget.js` (`data-onauth`
+  разбирается через `eval`). Виджет и скрытые формы отправляются обычным POST Razor Pages: antiforgery-токен добавляется
   тег-хелпером формы и проверяется автоматически (без токена — 400). Inline-обработчики
   `onOrrTelegramAuth`/`onOrrTelegramLink` живут в разметке страниц и разрешены текущей
   `script-src 'self' 'unsafe-inline'`.

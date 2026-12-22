@@ -547,14 +547,15 @@ if (!string.IsNullOrWhiteSpace(analyticsOptions.YandexCounterId))
     imgSrcExtra += yandexMetrikaHosts;
     connectSrcExtra += yandexMetrikaHosts + yandexMetrikaWssHosts;
 }
-// Telegram Login Widget: the widget script comes from telegram.org and embeds an iframe on
-// oauth.telegram.org. Hosts are added to the policy only when the feature is configured;
-// with empty Telegram:* keys the CSP stays exactly as strict as before.
+// Telegram Login Widget: the widget script comes from telegram.org, embeds an iframe on
+// oauth.telegram.org, and parses the data-onauth callback with eval; without 'unsafe-eval'
+// the widget fails before rendering the iframe. All three sources are added only when the
+// feature is configured; with empty Telegram:* keys the CSP stays exactly as strict as before.
 var telegramAuthOptions = app.Services.GetRequiredService<IOptions<TelegramAuthOptions>>().Value;
 var frameSrcExtra = "";
 if (telegramAuthOptions.IsConfigured)
 {
-    scriptSrcExtra += " https://telegram.org";
+    scriptSrcExtra += " https://telegram.org 'unsafe-eval'";
     frameSrcExtra = " https://oauth.telegram.org";
 }
 app.Use(async (context, next) =>

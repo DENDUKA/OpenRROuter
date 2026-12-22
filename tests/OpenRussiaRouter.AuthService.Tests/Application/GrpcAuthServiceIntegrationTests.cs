@@ -75,6 +75,68 @@ public sealed class GrpcAuthServiceIntegrationTests : IClassFixture<WebApplicati
         Assert.Equal("validation_failed", response.ErrorCode);
     }
 
+    [Fact]
+    public async Task AuthGrpcServer_TelegramAdminLinkLoginUnlink_WorksThroughGrpc()
+    {
+        var client = CreateClient();
+        var suffix = Guid.NewGuid().ToString("N");
+        var email = $"tg-admin-{suffix}@example.com";
+        var telegramSub = "8" + suffix[..9].Select(c => (char)('0' + (c % 10))).Aggregate("", (a, b) => a + b);
+
+        var invite = await client.CreateInviteAsync(new CreateInviteRequest
+        {
+            Email = email,
+            Role = "Admin",
+            CreatedByAdminId = "admin-1",
+            ExpiresAtUnixTimeSeconds = DateTimeOffset.UtcNow.AddDays(1).ToUnixTimeSeconds()
+        });
+        var admin = await client.CompleteInviteAsync(new CompleteInviteRequest
+        {
+            RawToken = invite.RawToken,
+            Password = "StrongPassword123!"
+        });
+
+        var link = await client.LinkExternalProviderAsync(new LinkExternalProviderRequest
+        {
+            UserId = admin.UserId,
+            Provider = "telegram",
+            ProviderSub = telegramSub
+        });
+        var list = await client.ListExternalProvidersAsync(new ListExternalProvidersRequest
+        {
+            UserId = admin.UserId
+        });
+        var login = await client.LoginWithLinkedExternalProviderAsync(new LoginWithLinkedExternalProviderRequest
+        {
+            Provider = "telegram",
+            ProviderSub = telegramSub
+        });
+        var unlink = await client.UnlinkExternalProviderAsync(new UnlinkExternalProviderRequest
+        {
+            UserId = admin.UserId,
+            Provider = "telegram",
+            ProviderSub = telegramSub
+        });
+        var loginAfter = await client.LoginWithLinkedExternalProviderAsync(new LoginWithLinkedExternalProviderRequest
+        {
+            Provider = "telegram",
+            ProviderSub = telegramSub
+        });
+
+        Assert.True(link.Succeeded);
+        Assert.Equal("", link.ErrorCode);
+        Assert.Contains(list.Providers, p => p.Provider == "telegram" && p.ProviderSub == telegramSub);
+        Assert.True(login.Succeeded);
+        Assert.Equal(email, login.Email);
+        Assert.Equal(admin.UserId, login.UserId);
+        Assert.Equal("Admin", login.Role);
+        Assert.StartsWith("orr_session_", login.SessionToken);
+        Assert.False(login.IsNewUser);
+        Assert.True(unlink.Succeeded);
+        Assert.False(loginAfter.Succeeded);
+        Assert.Equal("external_login_not_linked", loginAfter.ErrorCode);
+    }
+
     private global::OpenRussiaRouter.Contracts.Grpc.Auth.V1.AuthService.AuthServiceClient CreateClient()
     {
         var configuredFactory = factory.WithWebHostBuilder(builder =>

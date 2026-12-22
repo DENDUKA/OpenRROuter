@@ -55,6 +55,25 @@
             </button>
         </form>
     }
+    @if (Model.TelegramEnabled)
+    {
+        <div class="telegram-login">
+            <script async src="https://telegram.org/js/telegram-widget.js?22"
+                    data-telegram-login="@Model.TelegramBotUsername"
+                    data-size="large"
+                    data-onauth="onOrrTelegramAuth(user)"
+                    data-request-access="write"></script>
+        </div>
+        <form id="telegram-login-form" method="post" asp-page-handler="Telegram" hidden>
+            <input type="hidden" name="TelegramInput.Id" />
+            <input type="hidden" name="TelegramInput.FirstName" />
+            <input type="hidden" name="TelegramInput.LastName" />
+            <input type="hidden" name="TelegramInput.Username" />
+            <input type="hidden" name="TelegramInput.PhotoUrl" />
+            <input type="hidden" name="TelegramInput.AuthDate" />
+            <input type="hidden" name="TelegramInput.Hash" />
+        </form>
+    }
     <div class="auth-alt">@Localizer["Login_AltSignup"] <a href="/signup">@Localizer["Login_SignupLink"]</a></div>
 </div>
 
@@ -78,6 +97,7 @@
     .password-toggle:hover { color: var(--color-ink); background: var(--color-canvas-mid); }
     .btn-oauth { display: inline-flex; align-items: center; justify-content: center; gap: 10px; }
     .oauth-icon { flex-shrink: 0; border-radius: 2px; }
+    .telegram-login { display: flex; justify-content: center; margin-bottom: var(--spacing-md); }
 </style>
 
 @section Scripts {
@@ -91,6 +111,30 @@
         } else {
             input.type = 'password'; open.style.display = ''; closed.style.display = 'none';
         }
+    }
+
+    @if (Model.TelegramEnabled)
+    {
+        <text>
+        function onOrrTelegramAuth(user) {
+            var form = document.getElementById('telegram-login-form');
+            if (!form || !user) return;
+            var values = {
+                Id: user.id,
+                FirstName: user.first_name,
+                LastName: user.last_name,
+                Username: user.username,
+                PhotoUrl: user.photo_url,
+                AuthDate: user.auth_date,
+                Hash: user.hash
+            };
+            Object.keys(values).forEach(function (field) {
+                var input = form.querySelector('input[name="TelegramInput.' + field + '"]');
+                if (input) input.value = values[field] == null ? '' : String(values[field]);
+            });
+            form.submit();
+        }
+        </text>
     }
 </script>
 }

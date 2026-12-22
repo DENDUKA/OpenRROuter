@@ -43,6 +43,8 @@ service BillingService {
   rpc UpsertModelProvider (UpsertProviderRequest) returns (UpsertProviderResponse);
   rpc DeleteModelProvider (DeleteProviderRequest) returns (DeleteProviderResponse);
   rpc GrantStartBalance (GrantStartBalanceRequest) returns (GrantStartBalanceResponse);
+  rpc GrantTelegramChannelBonus (GrantTelegramChannelBonusRequest) returns (GrantTelegramChannelBonusResponse);
+  rpc GetTelegramChannelBonusStatus (GetTelegramChannelBonusStatusRequest) returns (GetTelegramChannelBonusStatusResponse);
   rpc HasUserHadPaidTopUp (HasUserHadPaidTopUpRequest) returns (HasUserHadPaidTopUpResponse);
   rpc GetPromotionSettings (GetPromotionSettingsRequest) returns (GetPromotionSettingsResponse);
   rpc GrantFirstTopUpBonus (GrantFirstTopUpBonusRequest) returns (GrantFirstTopUpBonusResponse);
@@ -760,6 +762,32 @@ message GrantStartBalanceResponse {
 
 message HasUserHadPaidTopUpRequest {
   string user_id = 1;
+}
+
+// One-time Telegram channel bonus. Idempotency key: telegram_channel_bonus:{user_id}.
+// Repeated calls do not credit twice; a repeat returns granted=false together with the
+// existing ledger_entry_id and an empty error_code.
+message GrantTelegramChannelBonusRequest {
+  string user_id = 1;
+  string amount_usd = 2;
+}
+
+message GrantTelegramChannelBonusResponse {
+  bool granted = 1;
+  string ledger_entry_id = 2;
+  string error_code = 3;
+}
+
+// Read-only status of the one-time Telegram channel bonus. Never has side effects.
+message GetTelegramChannelBonusStatusRequest {
+  string user_id = 1;
+}
+
+message GetTelegramChannelBonusStatusResponse {
+  bool has_bonus = 1;
+  string amount_usd = 2;
+  string granted_at_utc = 3;
+  string ledger_entry_id = 4;
 }
 
 message HasUserHadPaidTopUpResponse {

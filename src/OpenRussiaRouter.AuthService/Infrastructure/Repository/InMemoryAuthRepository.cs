@@ -283,6 +283,43 @@ public sealed class InMemoryAuthRepository : IAuthRepository
         return Task.CompletedTask;
     }
 
+    public Task<IReadOnlyCollection<ExternalLogin>> ListExternalLoginsByUserAsync(string userId, CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            IReadOnlyCollection<ExternalLogin> result = _externalLogins
+                .Where(l => l.UserId == userId)
+                .OrderBy(l => l.CreatedAtUtc)
+                .ThenBy(l => l.Id, StringComparer.Ordinal)
+                .ToArray();
+            return Task.FromResult(result);
+        }
+    }
+
+    public Task<bool> TryAddExternalLoginAsync(ExternalLogin login, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(login);
+        lock (_gate)
+        {
+            if (_externalLogins.Any(l => l.Provider == login.Provider && l.ProviderSub == login.ProviderSub))
+                return Task.FromResult(false);
+            _externalLogins.Add(login);
+            return Task.FromResult(true);
+        }
+    }
+
+    public Task<bool> RemoveExternalLoginAsync(string userId, string provider, string providerSub, CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            var index = _externalLogins.FindIndex(l =>
+                l.UserId == userId && l.Provider == provider && l.ProviderSub == providerSub);
+            if (index < 0) return Task.FromResult(false);
+            _externalLogins.RemoveAt(index);
+            return Task.FromResult(true);
+        }
+    }
+
     public Task AddUserWithExternalLoginAsync(UserAccount user, ExternalLogin login, CancellationToken ct = default)
     {
         lock (_gate)

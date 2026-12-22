@@ -335,6 +335,15 @@ public sealed class AuthAccountApplicationServiceTests
             return Task.CompletedTask;
         }
 
+        public Task<IReadOnlyCollection<ExternalLogin>> ListExternalLoginsByUserAsync(string userId, CancellationToken ct = default) =>
+            Task.FromResult<IReadOnlyCollection<ExternalLogin>>(Array.Empty<ExternalLogin>());
+
+        public Task<bool> TryAddExternalLoginAsync(ExternalLogin login, CancellationToken ct = default) =>
+            Task.FromResult(true);
+
+        public Task<bool> RemoveExternalLoginAsync(string userId, string provider, string providerSub, CancellationToken ct = default) =>
+            Task.FromResult(false);
+
         public Dictionary<string, EmailVerification> EmailVerifications { get; } = new(StringComparer.Ordinal);
 
         public Task AddUserWithEmailVerificationAsync(UserAccount user, EmailVerification verification, CancellationToken ct = default)

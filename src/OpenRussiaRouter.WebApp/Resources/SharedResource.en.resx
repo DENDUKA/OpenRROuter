@@ -278,4 +278,58 @@
   <data name="Login_Yandex" xml:space="preserve">
     <value>Sign in with Yandex</value>
   </data>
+  <data name="Auth_TelegramFailed" xml:space="preserve">
+    <value>Could not sign in with Telegram.</value>
+  </data>
+  <data name="Auth_TelegramExpired" xml:space="preserve">
+    <value>Telegram login data is stale. Please try again.</value>
+  </data>
+  <data name="Auth_TelegramNotLinked" xml:space="preserve">
+    <value>This Telegram account is not linked to an administrator account.</value>
+  </data>
+  <data name="Auth_TelegramAdminOnly" xml:space="preserve">
+    <value>Telegram sign-in is available to administrators only.</value>
+  </data>
+  <data name="Settings_TelegramLinked" xml:space="preserve">
+    <value>Telegram linked successfully.</value>
+  </data>
+  <data name="Settings_TelegramLinkFailed" xml:space="preserve">
+    <value>Could not link Telegram. Please try again.</value>
+  </data>
+  <data name="Settings_TelegramConflict" xml:space="preserve">
+    <value>This Telegram account is already linked to another account.</value>
+  </data>
+  <data name="Settings_TelegramAlreadyLinked" xml:space="preserve">
+    <value>This Telegram account is already linked to your account.</value>
+  </data>
+  <data name="Settings_TelegramUnlinked" xml:space="preserve">
+    <value>Telegram unlinked.</value>
+  </data>
+  <data name="Settings_TelegramUnlinkFailed" xml:space="preserve">
+    <value>Could not unlink Telegram. Please try again.</value>
+  </data>
+  <data name="Settings_TelegramUnlinkNotFound" xml:space="preserve">
+    <value>Telegram link was not found.</value>
+  </data>
+  <data name="Settings_TelegramChannelLinkRequired" xml:space="preserve">
+    <value>Link Telegram first.</value>
+  </data>
+  <data name="Settings_TelegramChannelNotSubscribed" xml:space="preserve">
+    <value>Channel subscription not found. Subscribe and check again.</value>
+  </data>
+  <data name="Settings_TelegramChannelGranted" xml:space="preserve">
+    <value>Bonus of ${0} has been credited to your balance.</value>
+  </data>
+  <data name="Settings_TelegramChannelAlreadyGranted" xml:space="preserve">
+    <value>The Telegram channel bonus has already been credited.</value>
+  </data>
+  <data name="Settings_TelegramChannelCheckUnavailable" xml:space="preserve">
+    <value>Subscription check is temporarily unavailable. Please try again later.</value>
+  </data>
+  <data name="Settings_TelegramChannelCheckFailed" xml:space="preserve">
+    <value>Could not check the subscription. Please try again later.</value>
+  </data>
+  <data name="Settings_TelegramChannelGrantFailed" xml:space="preserve">
+    <value>Could not credit the bonus. Please try again later.</value>
+  </data>
 </root>

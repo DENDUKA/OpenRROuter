@@ -44,7 +44,7 @@ public sealed class InMemoryBillingRepository : IBillingRepository, IInMemoryBil
     public Task<(IReadOnlyCollection<LedgerEntry> Items, bool HasMore)> ListTopUpsAsync(string userId, int limit, CancellationToken ct = default)
     {
         var items = _ledgerByIdempotencyKey.Values
-            .Where(e => e.UserId == userId && e.Type is LedgerEntryType.VirtualTopUp or LedgerEntryType.ExternalTopUp or LedgerEntryType.Promo1)
+            .Where(e => e.UserId == userId && e.Type is LedgerEntryType.VirtualTopUp or LedgerEntryType.ExternalTopUp or LedgerEntryType.Promo1 or LedgerEntryType.TelegramChannelBonus)
             .OrderByDescending(e => e.CreatedAtUtc)
             .ThenByDescending(e => e.Id)
             .Take(limit + 1)
@@ -64,7 +64,7 @@ public sealed class InMemoryBillingRepository : IBillingRepository, IInMemoryBil
         CancellationToken ct = default)
     {
         var query = _ledgerByIdempotencyKey.Values
-            .Where(e => e.Type is LedgerEntryType.VirtualTopUp or LedgerEntryType.ExternalTopUp or LedgerEntryType.Promo1);
+            .Where(e => e.Type is LedgerEntryType.VirtualTopUp or LedgerEntryType.ExternalTopUp or LedgerEntryType.Promo1 or LedgerEntryType.TelegramChannelBonus);
 
         if (userIds is { Count: > 0 })
         {
@@ -590,6 +590,12 @@ public sealed class InMemoryBillingRepository : IBillingRepository, IInMemoryBil
                 .FirstOrDefault(e => e.UserId == userId && e.IdempotencyKey == $"promo1:{userId}");
             return Task.FromResult(entry?.Id);
         }
+    }
+
+    public Task<LedgerEntry?> GetTelegramChannelBonusAsync(string userId, CancellationToken ct = default)
+    {
+        _ledgerByIdempotencyKey.TryGetValue($"telegram_channel_bonus:{userId}", out var entry);
+        return Task.FromResult(entry is not null && entry.UserId == userId ? entry : null);
     }
 
     public Task<bool> HasUserHadPaidTopUpAsync(string userId, string? excludePaymentId = null, CancellationToken ct = default)

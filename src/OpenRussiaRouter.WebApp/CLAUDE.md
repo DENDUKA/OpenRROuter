@@ -23,6 +23,10 @@ ASP.NET Core **Razor Pages** (не Blazor) — публичный сайт, ка
   `CorrelationCookie` обязана иметь `Path = "/"`, `SameSite = None`, `SecurePolicy = Always`, чтобы кука корреляции
   не привязывалась к префиксу `/en` при старте с английской локали и успешно возвращалась браузером на callback.
   `OnRemoteFailure` ловит ошибки/отмены OAuth и мягко редиректит на `/login?error=oauth_failed`.
+- **Telegram-вход (только администраторы)** — отдельный Telegram Login Widget, не OAuth-схема.
+  Включается только при заданных `Telegram:BotToken` и `Telegram:BotUsername`; иначе виджет
+  скрыт, POST-обработчики возвращают 404, а CSP не расширяется. Проверка подписи, привязка
+  и ограничения — в разделе «Telegram-вход (только администраторы)» ниже.
 - **gRPC-клиенты**: Auth(5001), Billing(5002), ControlPlane(5003), Collector(5005), Content(5007) —
   keep-alive `SocketsHttpHandler` + `GrpcDeadlineInterceptor` (`GrpcServices:CallDeadlineSeconds`,
   дефолт 30). Billing и Content дополнительно с `ServiceAuthClientInterceptor`:
@@ -57,7 +61,9 @@ ASP.NET Core **Razor Pages** (не Blazor) — публичный сайт, ка
   Базовые записи аналитики (GA4: `*.google-analytics.com` + голый `analytics.google.com` +
   `googletagmanager.com`; Яндекс: `mc.yandex.ru|com`, `mc.webvisor.org|com`, `yastatic.net`,
   `wss://` в `connect-src`) дописываются условно по секции `Analytics` — см. раздел
-  «Веб-аналитика» ниже.
+  «Веб-аналитика» ниже. При заданных `Telegram:BotToken` и `Telegram:BotUsername` в
+  `script-src` добавляется `https://telegram.org`, а в `frame-src` — `https://oauth.telegram.org`;
+  с пустыми ключами CSP остаётся прежней.
   Это первый эшелон защиты clickjacking и второй эшелон для T-013 (XSS через markdown).
   `UseHsts` автоматически неактивен в Development.
 - **Канонизация URL** — инлайн-middleware сразу **после `UseStaticFiles`**, отдаёт 301 через
@@ -78,7 +84,7 @@ ASP.NET Core **Razor Pages** (не Blazor) — публичный сайт, ка
 | `Pages/` | Razor Pages (`.cshtml` + `.cshtml.cs`), [`PageModelBase`](Pages/PageModelBase.cs) (`CurrentUser`). Layout'ы: `_Layout` (общий), `_CatalogLayout` (публичные), `_WorkspaceLayout` (кабинет), `_AdminLayout` (админка), партиал `_IntegrationExamples` |
 | `Api/` | Minimal-API эндпоинты: [`PaymentWebhookEndpoint`](Api/PaymentWebhookEndpoint.cs), [`AlertWebhookEndpoint`](Api/AlertWebhookEndpoint.cs), [`BotNodesEndpoint`](Api/BotNodesEndpoint.cs) (список нод и квоты провайдеров для Telegram-бота), `BotDailySummaryEndpoint`, общий гейт [`BotEndpointAuth`](Api/BotEndpointAuth.cs), `SitemapEndpoint` |
 | `Controllers/` | MVC-контроллеры для того, что нужно с любой страницы или отдаёт бинарь: `PreferencesController`, `PublicProviderLogoController`, `PublicToolLogoController`, `PublicToolImageController`, `Admin/ProviderLogoController`, `Admin/GatewayTestController` |
-| `Services/Auth` | `AuthProvider` (gRPC→Auth) + DTO, `AuthException` |
+| `Services/Auth` | `AuthProvider` (gRPC→Auth) + DTO, `AuthException`; `TelegramLoginVerifier` (проверка Telegram Login Widget), `TelegramAuthOptions`, `TelegramLoginInput`, `LinkedExternalProviderInfo` |
 | `Services/Billing` | `BillingProvider` (gRPC→Billing) + DTO (balance, usage, models, providers, anomalies, tags, payments, лимиты ключей), `PlatformSettingKeys`, `BillingException` |
 | `Services/Catalog` | [`ModelDetailRoute`](Services/Catalog/ModelDetailRoute.cs) — единственный источник истины URL-контракта `/models/{provider}/{slug}` (построение ссылок, канонизация, матчинг старых форм) |
 | `Services/Content` | `ContentProvider` (gRPC→Content) — каталог Tools, логотипы/картинки, `ContentException` |
@@ -112,6 +118,51 @@ PascalCase-путь файла. Источник истины — директи
 | Служебные | `POST /webhook/{provider}`, `POST /internal/alerts/grafana`, `GET /internal/bot/daily-summary`, `GET /internal/bot/nodes`, `GET /internal/bot/nodes/{nodeId}/provider-quotas`, `GET /health`, `GET /sitemap.xml` (динамический XML-sitemap, `Api/SitemapEndpoint.cs`), OTel-эндпоинты |
 
 Все POST-контроллеры под `[ValidateAntiForgeryToken]`.
+
+### Telegram-вход (только администраторы)
+
+Вход через Telegram Login Widget разрешён только уже привязанному Telegram-аккаунту
+администратора: регистрация, автосоздание пользователя и автолинковка по email для Telegram
+запрещены. Конфигурация — `Telegram:BotToken` + `Telegram:BotUsername` (в prod compose — env
+`Telegram__BotToken`/`Telegram__BotUsername` из `TELEGRAM_LOGIN_BOT_TOKEN`/`TELEGRAM_LOGIN_BOT_USERNAME`).
+Оба ключа обязательны: при пустом любом из них виджет не рендерится, а POST-обработчики
+возвращают 404. `Telegram:BotToken` — секрет, в репозиторий и логи не попадает; username
+указывается без `@`.
+
+- **Проверка виджета.** [`TelegramLoginVerifier`](Services/Auth/TelegramLoginVerifier.cs) проверяет
+  payload: `id` — канонический положительный int64; `hash` — 64 hex; HMAC-SHA256 с ключом
+  `SHA256(bot_token)` по data-check-string из отсортированных по алфавиту `id`, `auth_date`,
+  `first_name`, `last_name`, `username`, `photo_url` (`hash` исключён, пустые поля не входят);
+  сравнение constant-time (`CryptographicOperations.FixedTimeEquals`). `auth_date` не старше
+  5 минут (`MaxAge`), допустимый будущий перекос — 1 минута; иначе `expired`. Коды ошибок:
+  `not_configured`, `invalid_payload`, `invalid_signature`, `expired`. Токен и присланный hash
+  не логируются.
+- **`/login`.** При включённом виджете рендерятся скрипт `telegram-widget.js?22` и скрытая
+  POST-форма с `TelegramInput.*`; `data-onauth` переносит поля пользователя в форму и отправляет
+  её на `?handler=Telegram`. `OnPostTelegramAsync` при выключенной функции отдаёт 404, проверяет
+  подпись и свежесть, затем вызывает `AuthProvider.LoginWithLinkedExternalProviderAsync("telegram", id)`.
+  AuthService сам проверяет, что аккаунт привязан и имеет роль Admin; ошибки
+  `external_login_not_linked`, `telegram_admin_only`, `user_disabled` показываются сообщением.
+  Cookie-сессия выдаётся только после успешного RPC; `IsNewUser` всегда `false`.
+- **`/workspace/settings`.** Панель Telegram показывается только при `IsAdmin && TelegramEnabled`.
+  Администратор привязывает Telegram виджетом (`?handler=LinkTelegram` → `LinkExternalProviderAsync`),
+  отвязывает формой (`?handler=UnlinkTelegram` с `providerSub` → `UnlinkExternalProviderAsync`).
+  Список привязок читается `ListExternalProvidersAsync` и фильтруется по `provider = "telegram"`.
+  Оба POST-обработчика возвращают 404 при выключенной функции и 403 не-администратору;
+  AuthService повторно проверяет роль и статус, поэтому скрытие UI не является защитой.
+  Конфликты показываются сообщением: `external_login_already_linked` — уже привязан к своему
+  аккаунту, `external_login_conflict` — к чужому, `external_login_not_found` — отвязывать нечего.
+- **CSP и POST.** При включённом Telegram в CSP добавляются `https://telegram.org` (`script-src`)
+  и `https://oauth.telegram.org` (`frame-src`); при пустых ключах политика не меняется.
+  Виджет и скрытые формы отправляются обычным POST Razor Pages: antiforgery-токен добавляется
+  тег-хелпером формы и проверяется автоматически (без токена — 400). Inline-обработчики
+  `onOrrTelegramAuth`/`onOrrTelegramLink` живут в разметке страниц и разрешены текущей
+  `script-src 'self' 'unsafe-inline'`.
+- **Ограничения.** Нет Telegram-регистрации и автосоздания аккаунта, входа по Telegram для
+  не-администраторов и отдельного Telegram-провайдера в cookie-схеме `External` (это не OAuth).
+  Домен для Login Widget задаётся владельцем в BotFather (`/setdomain`); без него Telegram
+  отвечает `Bot domain invalid` даже при корректных ключах. Порядок запуска — в корневом
+  [CLAUDE.md](../../CLAUDE.md).
 
 ### Личная статистика (`/workspace/stats`)
 
@@ -634,6 +685,7 @@ BillingService своей котировкой.
 | `GrpcServices:{Auth,Billing,ControlPlane,Collector,Content}` | адреса сервисов; `CallDeadlineSeconds` — дедлайн всех gRPC-вызовов |
 | `ServiceAuth:{BillingCaller,BillingToken,ContentCaller,ContentToken}` | s2s-креды; **`BillingToken` обязателен**, Content-пара по умолчанию наследует Billing |
 | `Google:*`, `Yandex:*` | внешний логин; провайдер не регистрируется, пока не заданы оба значения |
+| `Telegram:{BotToken,BotUsername}` | Telegram Login Widget (только администраторы); оба ключа обязательны, пусто → виджет скрыт, POST-обработчики 404, CSP не расширяется. `BotToken` — секрет (env/secret), `BotUsername` без `@`. В prod compose — `Telegram__BotToken`/`Telegram__BotUsername` из `TELEGRAM_LOGIN_BOT_TOKEN`/`TELEGRAM_LOGIN_BOT_USERNAME` |
 | `Email:*` | транспорт, SMTP-хост/порт/SSL, отправитель, `BatchDelayMs`; секреты (`BrevoApiKey`, SMTP-логин/пароль) — только env/secret |
 | `Support:{Inbox,TelegramUrl}` | получатель формы `/support` и альтернативный канал |
 | `Support:Bot:{Enabled,Endpoint,AuthToken,RequestTimeoutSeconds,MaxAttempts,RetryDelaySeconds}` | канал Telegram-бота BOT-001; `Enabled=false` по умолчанию, `AuthToken` — только env/secret (в `appsettings.json` отсутствует) |
@@ -700,7 +752,14 @@ BillingService своей котировкой.
   абсолютные ссылки. `ForwardLimit = 1` ограничивает обработку ближайшим Caddy hop, чтобы
   подставленный клиентом `X-Forwarded-For` не обходил per-IP rate limit платёжного вебхука;
   не фиксировать для этого Docker-подсеть и не убирать forwarding схемы/host.
-- Внешний логин не появится, пока не заданы оба секрета соответствующего провайдера.
+- Внешний логин не появится, пока не заданы оба секрета соответствующего провайдера. Для
+  Telegram это `Telegram:BotToken` и `Telegram:BotUsername`, плюс домен в BotFather (`/setdomain`);
+  без ключей виджет скрыт и POST-обработчики отдают 404.
+- **Telegram-вход — только для администраторов, и это проверяет AuthService.** Скрытие панели
+  в `/workspace/settings` и виджета — не граница безопасности: `LoginWithLinkedExternalProvider`,
+  `LinkExternalProvider` и `UnlinkExternalProvider` отклоняют не-Admin с `telegram_admin_only`,
+  а legacy `LoginOrRegisterWithExternalProvider(provider = "telegram")` — всегда. Не ослаблять
+  и не добавлять автосоздание или автолинковку Telegram.
 - **`<img src="/providers/logo/{id}">` можно рендерить безусловно** — `PublicProviderLogoController` сам отдаёт либо загруженный лого (`LogoBytes`), либо сгенерированную SVG-монограмму. Не дублируйте на вызывающей стороне проверку «`HasLogo`?» перед вставкой тега: это ровно тот баг, из-за которого на `/models` провайдеры без загруженного лого (DeepSeek, Z.ai, MiniMax, …) показывали уродливые текстовые инициалы, а на `/providers/{id}` и `/` — нормальный бренд-бейдж. Проверка нужна только там, где по факту отсутствия лого **меняется поведение** (например, фильтр-кнопка в шапке каталога рендерит инициал вместо картинки, чтобы не возиться со стилями).
 - **`AddMemoryCache()` — без `SizeLimit`, и возвращать его нельзя.** С заданным `SizeLimit`
   ASP.NET требует `Size` у **каждой** записи, а забытый `Size` не деградирует, а бросает
@@ -718,7 +777,8 @@ BillingService своей котировкой.
   локализация и переключение языка, юридические страницы/согласие/`LegalDocumentService`,
   markdown, курсы ЦБ, activity, support, страницы Tools,
   SEO-заголовки layout (`SeoHeadTests` — canonical без query, noindex на /login и /signup,
-  description и OG/Twitter-теги).
+  description и OG/Twitter-теги), Telegram-вход (подпись/auth_date, handler'ы, CSP и виджет,
+  antiforgery — `TelegramLoginVerifierTests`, `TelegramLoginHandlerTests`, `TelegramWebTests`).
 - **E2E** — Playwright, opt-in (`tests/OpenRussiaRouter.E2ETests`). База —
   `ORR_E2E_BASE_URL` / `e2e.local.json` (дефолт `http://localhost:5004`), креды —
   `ORR_E2E_USER_EMAIL`/`ORR_E2E_USER_PASSWORD`; **без кредов тесты тихо скипаются**.

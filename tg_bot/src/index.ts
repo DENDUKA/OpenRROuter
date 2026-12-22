@@ -52,7 +52,26 @@ async function main(): Promise<void> {
     { botToken: config.telegramBotToken, chatId: config.telegramChatId, apiBaseUrl: config.telegramApiBaseUrl },
     { logger, requestTimeoutMs: config.telegramRequestTimeoutMs },
   );
-  const app = buildApp({ config, configErrors: errors, queue, stats });
+  // Отдельный бот канала: свой токен, используется только для getChatMember.
+  // Пустой токен = проверка выключена; основной транспорт и polling не затрагиваются.
+  const channelMemberTransport =
+    config.telegramChannelBotToken.length > 0
+      ? createTelegramTransport(
+          {
+            botToken: config.telegramChannelBotToken,
+            chatId: config.telegramChatId,
+            apiBaseUrl: config.telegramApiBaseUrl,
+          },
+          { logger, requestTimeoutMs: config.telegramRequestTimeoutMs },
+        )
+      : undefined;
+  const app = buildApp({
+    config,
+    configErrors: errors,
+    queue,
+    stats,
+    ...(channelMemberTransport !== undefined ? { channelMemberTransport } : {}),
+  });
 
   void runWorker(queue, transport, stats, logger);
 
@@ -140,11 +159,15 @@ async function main(): Promise<void> {
 
 main().catch((err: unknown) => {
   const { config } = loadConfig();
+  let reason = sanitizeError(err, config.telegramBotToken);
+  if (config.telegramChannelBotToken.length > 0) {
+    reason = reason.split(config.telegramChannelBotToken).join('***');
+  }
   const line = JSON.stringify({
     t: new Date().toISOString(),
     level: 'error',
     msg: 'bot_fatal',
-    reason: sanitizeError(err, config.telegramBotToken),
+    reason,
   });
   process.stderr.write(line + '\n');
   process.exit(1);

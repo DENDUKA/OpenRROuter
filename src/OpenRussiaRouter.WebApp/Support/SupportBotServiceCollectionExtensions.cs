@@ -27,6 +27,7 @@ public static class SupportBotServiceCollectionExtensions
             var settings = sp.GetRequiredService<IOptions<SupportBotSettings>>().Value;
             client.Timeout = TimeSpan.FromSeconds(Math.Max(1, settings.RequestTimeoutSeconds));
         });
+        services.AddSingleton<ITelegramChannelMembershipClient, TelegramChannelMembershipClient>();
         services.AddHostedService<SupportBotEventWorker>();
 
         return services;

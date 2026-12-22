@@ -73,6 +73,32 @@
                 <input asp-for="FirstTopUpPercent" class="form-control" type="number" step="0.01" min="0.01" max="100" />
             </div>
 
+            <hr />
+            <h5>Telegram Channel Bonus</h5>
+            <div class="form-group form-check">
+                <input asp-for="TelegramChannelEnabled" class="form-check-input" />
+                <label asp-for="TelegramChannelEnabled" class="form-check-label">Enabled</label>
+            </div>
+            <div class="form-group">
+                <label asp-for="TelegramChannelAmountUsd" class="form-label">Amount (USD)</label>
+                <input asp-for="TelegramChannelAmountUsd" class="form-control" type="number" step="0.01" min="0.01" max="100" />
+            </div>
+            <div class="form-group">
+                <label asp-for="TelegramChannelUrl" class="form-label">Channel URL</label>
+                <input asp-for="TelegramChannelUrl" class="form-control" placeholder="https://t.me/your_channel" autocomplete="off" />
+                <small class="text-muted">Public t.me or telegram.me link. Required when the bonus is enabled.</small>
+            </div>
+            <div class="form-group">
+                <label asp-for="TelegramChannelChatId" class="form-label">Channel ID / username</label>
+                <input asp-for="TelegramChannelChatId" class="form-control" placeholder="@@your_channel or -1001234567890" autocomplete="off" />
+                <small class="text-muted">@@username or numeric Telegram chat id used by the channel bot. Required when the bonus is enabled.</small>
+            </div>
+            <div class="form-group form-check">
+                <input asp-for="TelegramChannelAdminOnly" class="form-check-input" />
+                <label asp-for="TelegramChannelAdminOnly" class="form-check-label">Admin-only</label>
+                <small class="text-muted d-block">When enabled, the bonus block is shown only to administrators until this option is unchecked.</small>
+            </div>
+
             <div class="adm-btn-row">
                 <button type="submit" class="btn btn-primary">Save Promotions</button>
             </div>

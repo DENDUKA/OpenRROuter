@@ -6,6 +6,12 @@ export interface BotConfig {
   port: number;
   telegramBotToken: string;
   telegramChatId: string;
+  /**
+   * Токен ОТДЕЛЬНОГО бота для проверки членства в Telegram-канале.
+   * Необязательный: пустая строка отключает проверку (503 channel_bot_not_configured),
+   * не попадает в configErrors. Основной telegramBotToken для неё не используется.
+   */
+  telegramChannelBotToken: string;
   /** База Bot API без завершающего '/'. Подменяется, когда api.telegram.org недоступен напрямую. */
   telegramApiBaseUrl: string;
   inboundAuthToken: string;
@@ -49,6 +55,7 @@ function clampInt(value: string | undefined, min: number, max: number, fallback:
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): ConfigResult {
   const errors: string[] = [];
   const telegramBotToken = (env.TELEGRAM_BOT_TOKEN ?? '').trim();
+  const telegramChannelBotToken = (env.TELEGRAM_CHANNEL_BOT_TOKEN ?? '').trim();
   const telegramChatId = (env.TELEGRAM_CHAT_ID ?? '').trim();
   const inboundAuthToken = (env.INBOUND_AUTH_TOKEN ?? '').trim();
   const webappBaseUrl = (env.WEBAPP_BASE_URL ?? 'http://webapp:8080').trim().replace(/\/+$/, '');
@@ -64,6 +71,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ConfigResult {
       port: parsePort(env.PORT) ?? 8080,
       telegramBotToken,
       telegramChatId,
+      telegramChannelBotToken,
       telegramApiBaseUrl,
       inboundAuthToken,
       webappBaseUrl,

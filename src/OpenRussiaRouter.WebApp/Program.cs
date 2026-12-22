@@ -96,6 +96,10 @@ builder.Services.Configure<RequestLocalizationOptions>(o =>
 // Web-analytics tags (Yandex Metrika / Google Analytics 4). Emitted by the shared layout
 // only when a tag/counter id is configured; CSP hosts below are added the same way.
 builder.Services.Configure<AnalyticsOptions>(builder.Configuration.GetSection(AnalyticsOptions.SectionName));
+// Telegram Login Widget (admin-only sign-in): fully off unless both BotToken and BotUsername
+// are configured. The verifier uses SHA256(bot_token) as the HMAC key.
+builder.Services.Configure<TelegramAuthOptions>(builder.Configuration.GetSection(TelegramAuthOptions.SectionName));
+builder.Services.AddSingleton<TelegramLoginVerifier>();
 // Pseudonymous id for setUserID. Wrapped rather than resolving UserPseudonymizer directly: that
 // one throws on an empty ProductAnalytics:IdentitySalt, which would take down every page in dev.
 builder.Services.AddSingleton<AnalyticsUserIdProvider>();
@@ -543,6 +547,16 @@ if (!string.IsNullOrWhiteSpace(analyticsOptions.YandexCounterId))
     imgSrcExtra += yandexMetrikaHosts;
     connectSrcExtra += yandexMetrikaHosts + yandexMetrikaWssHosts;
 }
+// Telegram Login Widget: the widget script comes from telegram.org and embeds an iframe on
+// oauth.telegram.org. Hosts are added to the policy only when the feature is configured;
+// with empty Telegram:* keys the CSP stays exactly as strict as before.
+var telegramAuthOptions = app.Services.GetRequiredService<IOptions<TelegramAuthOptions>>().Value;
+var frameSrcExtra = "";
+if (telegramAuthOptions.IsConfigured)
+{
+    scriptSrcExtra += " https://telegram.org";
+    frameSrcExtra = " https://oauth.telegram.org";
+}
 app.Use(async (context, next) =>
 {
     context.Response.Headers["X-Content-Type-Options"] = "nosniff";
@@ -553,7 +567,7 @@ app.Use(async (context, next) =>
         "style-src 'self' 'unsafe-inline'; " +
         "img-src 'self' data:" + imgSrcExtra + "; " +
         "script-src 'self' 'unsafe-inline' https://pay.yandex.ru" + scriptSrcExtra + "; " +
-        "frame-src https://pay.yandex.ru; " +
+        "frame-src https://pay.yandex.ru" + frameSrcExtra + "; " +
         "connect-src 'self' https://pay.yandex.ru" + connectSrcExtra + "; " +
         "frame-ancestors 'none'";
     await next();

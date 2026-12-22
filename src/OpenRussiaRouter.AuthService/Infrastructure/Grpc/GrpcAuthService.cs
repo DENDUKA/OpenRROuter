@@ -180,6 +180,90 @@ public sealed class GrpcAuthService(
         };
     }
 
+    public override async Task<LoginWithLinkedExternalProviderResponse> LoginWithLinkedExternalProvider(
+        LoginWithLinkedExternalProviderRequest request,
+        ServerCallContext context)
+    {
+        var result = await externalLoginService.LoginWithLinkedExternalProviderAsync(
+            request.Provider,
+            request.ProviderSub,
+            DateTimeOffset.UtcNow,
+            context?.CancellationToken ?? CancellationToken.None).ConfigureAwait(false);
+
+        if (!result.Succeeded)
+        {
+            return new LoginWithLinkedExternalProviderResponse
+            {
+                Succeeded = false,
+                ErrorCode = result.ErrorCode ?? ErrorCodes.AuthenticationRequired
+            };
+        }
+
+        return new LoginWithLinkedExternalProviderResponse
+        {
+            Succeeded = true,
+            SessionToken = result.Session!.Token,
+            UserId = result.Session.UserId,
+            Role = result.Session.Role.ToString(),
+            Email = result.Email ?? string.Empty,
+            // Linked-provider sign-in never creates an account.
+            IsNewUser = false
+        };
+    }
+
+    public override async Task<LinkExternalProviderResponse> LinkExternalProvider(
+        LinkExternalProviderRequest request,
+        ServerCallContext context)
+    {
+        var result = await externalLoginService.LinkExternalProviderAsync(
+            request.UserId,
+            request.Provider,
+            request.ProviderSub,
+            DateTimeOffset.UtcNow,
+            context?.CancellationToken ?? CancellationToken.None).ConfigureAwait(false);
+
+        return new LinkExternalProviderResponse
+        {
+            Succeeded = result.Succeeded,
+            ErrorCode = result.ErrorCode ?? string.Empty
+        };
+    }
+
+    public override async Task<UnlinkExternalProviderResponse> UnlinkExternalProvider(
+        UnlinkExternalProviderRequest request,
+        ServerCallContext context)
+    {
+        var result = await externalLoginService.UnlinkExternalProviderAsync(
+            request.UserId,
+            request.Provider,
+            request.ProviderSub,
+            context?.CancellationToken ?? CancellationToken.None).ConfigureAwait(false);
+
+        return new UnlinkExternalProviderResponse
+        {
+            Succeeded = result.Succeeded,
+            ErrorCode = result.ErrorCode ?? string.Empty
+        };
+    }
+
+    public override async Task<ListExternalProvidersResponse> ListExternalProviders(
+        ListExternalProvidersRequest request,
+        ServerCallContext context)
+    {
+        var logins = await externalLoginService.ListExternalProvidersAsync(
+            request.UserId,
+            context?.CancellationToken ?? CancellationToken.None).ConfigureAwait(false);
+
+        var response = new ListExternalProvidersResponse();
+        response.Providers.AddRange(logins.Select(login => new ExternalProviderInfo
+        {
+            Provider = login.Provider,
+            ProviderSub = login.ProviderSub,
+            CreatedAtUnixTimeSeconds = login.CreatedAtUtc.ToUnixTimeSeconds()
+        }));
+        return response;
+    }
+
     public override async Task<CreateInviteResponse> CreateInvite(
         CreateInviteRequest request,
         ServerCallContext context)

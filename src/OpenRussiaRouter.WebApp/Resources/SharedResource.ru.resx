@@ -278,4 +278,58 @@
   <data name="Login_Yandex" xml:space="preserve">
     <value>Войти через Яндекс</value>
   </data>
+  <data name="Auth_TelegramFailed" xml:space="preserve">
+    <value>Не удалось войти через Telegram.</value>
+  </data>
+  <data name="Auth_TelegramExpired" xml:space="preserve">
+    <value>Данные Telegram устарели. Попробуйте войти снова.</value>
+  </data>
+  <data name="Auth_TelegramNotLinked" xml:space="preserve">
+    <value>Этот Telegram-аккаунт не привязан к аккаунту администратора.</value>
+  </data>
+  <data name="Auth_TelegramAdminOnly" xml:space="preserve">
+    <value>Вход через Telegram доступен только администраторам.</value>
+  </data>
+  <data name="Settings_TelegramLinked" xml:space="preserve">
+    <value>Telegram успешно привязан.</value>
+  </data>
+  <data name="Settings_TelegramLinkFailed" xml:space="preserve">
+    <value>Не удалось привязать Telegram. Попробуйте ещё раз.</value>
+  </data>
+  <data name="Settings_TelegramConflict" xml:space="preserve">
+    <value>Этот Telegram-аккаунт уже привязан к другому аккаунту.</value>
+  </data>
+  <data name="Settings_TelegramAlreadyLinked" xml:space="preserve">
+    <value>Этот Telegram-аккаунт уже привязан к вашему аккаунту.</value>
+  </data>
+  <data name="Settings_TelegramUnlinked" xml:space="preserve">
+    <value>Telegram отвязан.</value>
+  </data>
+  <data name="Settings_TelegramUnlinkFailed" xml:space="preserve">
+    <value>Не удалось отвязать Telegram. Попробуйте ещё раз.</value>
+  </data>
+  <data name="Settings_TelegramUnlinkNotFound" xml:space="preserve">
+    <value>Привязка Telegram не найдена.</value>
+  </data>
+  <data name="Settings_TelegramChannelLinkRequired" xml:space="preserve">
+    <value>Сначала привяжите Telegram.</value>
+  </data>
+  <data name="Settings_TelegramChannelNotSubscribed" xml:space="preserve">
+    <value>Подписка на канал не найдена. Подпишитесь и проверьте снова.</value>
+  </data>
+  <data name="Settings_TelegramChannelGranted" xml:space="preserve">
+    <value>Бонус ${0} начислен на баланс.</value>
+  </data>
+  <data name="Settings_TelegramChannelAlreadyGranted" xml:space="preserve">
+    <value>Бонус за Telegram-канал уже начислен.</value>
+  </data>
+  <data name="Settings_TelegramChannelCheckUnavailable" xml:space="preserve">
+    <value>Проверка подписки временно недоступна. Попробуйте позже.</value>
+  </data>
+  <data name="Settings_TelegramChannelCheckFailed" xml:space="preserve">
+    <value>Не удалось проверить подписку. Попробуйте позже.</value>
+  </data>
+  <data name="Settings_TelegramChannelGrantFailed" xml:space="preserve">
+    <value>Не удалось начислить бонус. Попробуйте позже.</value>
+  </data>
 </root>

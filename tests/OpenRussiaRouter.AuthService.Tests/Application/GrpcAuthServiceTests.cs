@@ -323,6 +323,161 @@ public sealed class GrpcAuthServiceTests
             .Should().OnlyHaveUniqueItems().And.Equal("u-4", "u-3", "u-2", "u-1", "u-0");
     }
 
+    [Fact]
+    public async Task ExternalProviderGrpc_AdminTelegramLinkListLoginUnlinkWorkflow()
+    {
+        var (service, _) = CreateServiceWithSharedRepo();
+        var invite = await service.CreateInvite(new CreateInviteRequest
+        {
+            Email = "telegram-admin@example.com",
+            Role = "Admin",
+            CreatedByAdminId = "admin-1",
+            ExpiresAtUnixTimeSeconds = DateTimeOffset.UtcNow.AddDays(1).ToUnixTimeSeconds()
+        }, context: null!);
+        var admin = await service.CompleteInvite(new CompleteInviteRequest
+        {
+            RawToken = invite.RawToken,
+            Password = "StrongPassword123!"
+        }, context: null!);
+
+        var link = await service.LinkExternalProvider(new LinkExternalProviderRequest
+        {
+            UserId = admin.UserId,
+            Provider = "telegram",
+            ProviderSub = "900001"
+        }, context: null!);
+        var list = await service.ListExternalProviders(new ListExternalProvidersRequest
+        {
+            UserId = admin.UserId
+        }, context: null!);
+        var login = await service.LoginWithLinkedExternalProvider(new LoginWithLinkedExternalProviderRequest
+        {
+            Provider = "telegram",
+            ProviderSub = "900001"
+        }, context: null!);
+        var unlink = await service.UnlinkExternalProvider(new UnlinkExternalProviderRequest
+        {
+            UserId = admin.UserId,
+            Provider = "telegram",
+            ProviderSub = "900001"
+        }, context: null!);
+        var loginAfterUnlink = await service.LoginWithLinkedExternalProvider(new LoginWithLinkedExternalProviderRequest
+        {
+            Provider = "telegram",
+            ProviderSub = "900001"
+        }, context: null!);
+
+        link.Succeeded.Should().BeTrue();
+        link.ErrorCode.Should().Be(string.Empty);
+        list.Providers.Should().ContainSingle(p =>
+            p.Provider == "telegram" && p.ProviderSub == "900001" && p.CreatedAtUnixTimeSeconds > 0);
+        login.Succeeded.Should().BeTrue();
+        login.Email.Should().Be("telegram-admin@example.com");
+        login.Role.Should().Be("Admin");
+        login.SessionToken.Should().StartWith("orr_session_");
+        login.IsNewUser.Should().BeFalse();
+        unlink.Succeeded.Should().BeTrue();
+        loginAfterUnlink.Succeeded.Should().BeFalse();
+        loginAfterUnlink.ErrorCode.Should().Be("external_login_not_linked");
+    }
+
+    [Fact]
+    public async Task ExternalProviderGrpc_NonAdminTelegramLinkSucceeds_ButLinkedLoginRemainsAdminOnly()
+    {
+        var (service, repo) = CreateServiceWithSharedRepo();
+        var invite = await service.CreateInvite(new CreateInviteRequest
+        {
+            Email = "telegram-user@example.com",
+            Role = "User",
+            CreatedByAdminId = "admin-1",
+            ExpiresAtUnixTimeSeconds = DateTimeOffset.UtcNow.AddDays(1).ToUnixTimeSeconds()
+        }, context: null!);
+        var user = await service.CompleteInvite(new CompleteInviteRequest
+        {
+            RawToken = invite.RawToken,
+            Password = "StrongPassword123!"
+        }, context: null!);
+
+        var link = await service.LinkExternalProvider(new LinkExternalProviderRequest
+        {
+            UserId = user.UserId,
+            Provider = "telegram",
+            ProviderSub = "900002"
+        }, context: null!);
+
+        link.Succeeded.Should().BeTrue();
+        link.ErrorCode.Should().Be(string.Empty);
+        (await repo.GetExternalLoginAsync("telegram", "900002"))!.UserId.Should().Be(user.UserId);
+
+        var login = await service.LoginWithLinkedExternalProvider(new LoginWithLinkedExternalProviderRequest
+        {
+            Provider = "telegram",
+            ProviderSub = "900002"
+        }, context: null!);
+
+        login.Succeeded.Should().BeFalse();
+        login.ErrorCode.Should().Be("telegram_admin_only");
+        login.SessionToken.Should().BeEmpty();
+
+        var unlink = await service.UnlinkExternalProvider(new UnlinkExternalProviderRequest
+        {
+            UserId = user.UserId,
+            Provider = "telegram",
+            ProviderSub = "900002"
+        }, context: null!);
+        unlink.Succeeded.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task ExternalProviderGrpc_ConflictAndLegacyTelegramCreate_HandleSafely()
+    {
+        var (service, repo) = CreateServiceWithSharedRepo();
+        var admin1 = await CreateAdminAsync(service, "tg-conflict-1@example.com");
+        var admin2 = await CreateAdminAsync(service, "tg-conflict-2@example.com");
+
+        (await service.LinkExternalProvider(new LinkExternalProviderRequest
+        {
+            UserId = admin1, Provider = "telegram", ProviderSub = "910001"
+        }, context: null!)).Succeeded.Should().BeTrue();
+        var conflict = await service.LinkExternalProvider(new LinkExternalProviderRequest
+        {
+            UserId = admin2, Provider = "telegram", ProviderSub = "910001"
+        }, context: null!);
+
+        conflict.Succeeded.Should().BeFalse();
+        conflict.ErrorCode.Should().Be("external_login_conflict");
+
+        var legacy = await service.LoginOrRegisterWithExternalProvider(new LoginWithExternalProviderRequest
+        {
+            Provider = "telegram",
+            ProviderSub = "910002",
+            Email = "new-telegram-user@example.com"
+        }, context: null!);
+
+        legacy.Succeeded.Should().BeFalse();
+        legacy.ErrorCode.Should().Be("telegram_admin_only");
+        legacy.SessionToken.Should().BeEmpty();
+        (await repo.GetUserByEmailAsync("new-telegram-user@example.com")).Should().BeNull();
+        (await repo.GetExternalLoginAsync("telegram", "910002")).Should().BeNull();
+    }
+
+    private static async Task<string> CreateAdminAsync(GrpcAuthService service, string email)
+    {
+        var invite = await service.CreateInvite(new CreateInviteRequest
+        {
+            Email = email,
+            Role = "Admin",
+            CreatedByAdminId = "admin-1",
+            ExpiresAtUnixTimeSeconds = DateTimeOffset.UtcNow.AddDays(1).ToUnixTimeSeconds()
+        }, context: null!);
+        var admin = await service.CompleteInvite(new CompleteInviteRequest
+        {
+            RawToken = invite.RawToken,
+            Password = "StrongPassword123!"
+        }, context: null!);
+        return admin.UserId;
+    }
+
     private static async Task SeedUserAsync(
         InMemoryAuthRepository repository,
         string id,

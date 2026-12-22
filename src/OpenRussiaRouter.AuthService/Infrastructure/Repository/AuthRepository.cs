@@ -429,6 +429,48 @@ public sealed class AuthRepository(IAuthDbConnectionFactory connectionFactory) :
             cancellationToken: ct)).ConfigureAwait(false);
     }
 
+    public async Task<IReadOnlyCollection<ExternalLogin>> ListExternalLoginsByUserAsync(string userId, CancellationToken ct = default)
+    {
+        using var connection = connectionFactory.CreateConnection();
+        var entities = await connection.QueryAsync<ExternalLoginEntity>(new CommandDefinition(
+            ExternalLoginSelectSql + " where user_id = @UserId order by created_at_utc asc, id asc;",
+            new { UserId = userId },
+            cancellationToken: ct)).ConfigureAwait(false);
+        return entities.Select(AuthPersistenceMapper.ToDomain).ToArray();
+    }
+
+    public async Task<bool> TryAddExternalLoginAsync(ExternalLogin login, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(login);
+        using var connection = connectionFactory.CreateConnection();
+        var affected = await connection.ExecuteAsync(new CommandDefinition(
+            """
+            insert into auth.external_logins
+                (id, user_id, provider, provider_sub, created_at_utc)
+            values
+                (@Id, @UserId, @Provider, @ProviderSub, @CreatedAtUtc)
+            on conflict (provider, provider_sub) do nothing;
+            """,
+            new { login.Id, login.UserId, login.Provider, login.ProviderSub, login.CreatedAtUtc },
+            cancellationToken: ct)).ConfigureAwait(false);
+        return affected == 1;
+    }
+
+    public async Task<bool> RemoveExternalLoginAsync(string userId, string provider, string providerSub, CancellationToken ct = default)
+    {
+        using var connection = connectionFactory.CreateConnection();
+        var affected = await connection.ExecuteAsync(new CommandDefinition(
+            """
+            delete from auth.external_logins
+            where user_id = @UserId
+              and provider = @Provider
+              and provider_sub = @ProviderSub;
+            """,
+            new { UserId = userId, Provider = provider, ProviderSub = providerSub },
+            cancellationToken: ct)).ConfigureAwait(false);
+        return affected == 1;
+    }
+
     public async Task AddUserWithExternalLoginAsync(UserAccount user, ExternalLogin login, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(user);

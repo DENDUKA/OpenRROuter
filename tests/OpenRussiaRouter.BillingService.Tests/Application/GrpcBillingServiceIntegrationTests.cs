@@ -81,6 +81,7 @@ public sealed class GrpcBillingServiceIntegrationTests
     [InlineData("AcquireStalePayments")]
     [InlineData("UpsertModelProvider")]
     [InlineData("GrantStartBalance")]
+    [InlineData("GrantTelegramChannelBonus")]
     [InlineData("GrantFirstTopUpBonus")]
     [InlineData("SetPlatformSetting")]
     [InlineData("IngestSubscriptionUsage")]
@@ -174,6 +175,36 @@ public sealed class GrpcBillingServiceIntegrationTests
     }
 
     [Fact]
+    public async Task TelegramChannelBonus_WithWebAppAdminToken_GrantsOnceAndStatusIsReadableWithoutS2s()
+    {
+        await using var factory = BuildFactory();
+        var client = CreateClient(factory);
+        var headers = S2sHeaders("webappadmin", S2sTestTokens.WebappAdmin);
+
+        var before = await client.GetTelegramChannelBonusStatusAsync(
+            new GetTelegramChannelBonusStatusRequest { UserId = "user-tg-bonus" });
+        var grant = await client.GrantTelegramChannelBonusAsync(
+            new GrantTelegramChannelBonusRequest { UserId = "user-tg-bonus", AmountUsd = "0.40" }, headers);
+        var repeat = await client.GrantTelegramChannelBonusAsync(
+            new GrantTelegramChannelBonusRequest { UserId = "user-tg-bonus", AmountUsd = "0.40" }, headers);
+        var status = await client.GetTelegramChannelBonusStatusAsync(
+            new GetTelegramChannelBonusStatusRequest { UserId = "user-tg-bonus" });
+        var balance = await client.GetBalanceAsync(new GetBalanceRequest { UserId = "user-tg-bonus" });
+
+        Assert.False(before.HasBonus);
+        Assert.True(grant.Granted);
+        Assert.Equal(string.Empty, grant.ErrorCode);
+        Assert.False(repeat.Granted);
+        Assert.Equal(string.Empty, repeat.ErrorCode);
+        Assert.Equal(grant.LedgerEntryId, repeat.LedgerEntryId);
+        Assert.True(status.HasBonus);
+        Assert.Equal(grant.LedgerEntryId, status.LedgerEntryId);
+        Assert.Equal("0.40", status.AmountUsd);
+        Assert.NotEmpty(status.GrantedAtUtc);
+        Assert.Equal("0.40", balance.BalanceUsd);
+    }
+
+    [Fact]
     public async Task ReadMethods_WithoutS2sToken_StillSucceed()
     {
         await using var factory = BuildFactory();
@@ -216,6 +247,7 @@ public sealed class GrpcBillingServiceIntegrationTests
                     opts.MethodPolicies["ApplyPaymentEvent"] = new[] { "webappadmin" };
                     opts.MethodPolicies["AcquireStalePayments"] = new[] { "webappadmin" };
                     opts.MethodPolicies["GrantStartBalance"] = new[] { "webappadmin" };
+                    opts.MethodPolicies["GrantTelegramChannelBonus"] = new[] { "webappadmin" };
                     opts.MethodPolicies["GrantFirstTopUpBonus"] = new[] { "webappadmin" };
                     opts.MethodPolicies["SetPlatformSetting"] = new[] { "webappadmin" };
                     configureAuth?.Invoke(opts);
@@ -286,6 +318,9 @@ public sealed class GrpcBillingServiceIntegrationTests
                 break;
             case "GrantStartBalance":
                 await client.GrantStartBalanceAsync(new GrantStartBalanceRequest());
+                break;
+            case "GrantTelegramChannelBonus":
+                await client.GrantTelegramChannelBonusAsync(new GrantTelegramChannelBonusRequest());
                 break;
             case "GrantFirstTopUpBonus":
                 await client.GrantFirstTopUpBonusAsync(new GrantFirstTopUpBonusRequest());

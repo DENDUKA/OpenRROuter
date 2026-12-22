@@ -38,4 +38,15 @@ public static class AuthErrorCodes
     public const string PasswordResetNotAvailable = "password_reset_not_available";
 
     public const string NoPendingReset = "no_pending_reset";
+
+    public const string ExternalLoginNotLinked = "external_login_not_linked";
+
+    public const string ExternalLoginAlreadyLinked = "external_login_already_linked";
+
+    public const string ExternalLoginConflict = "external_login_conflict";
+
+    public const string ExternalLoginNotFound = "external_login_not_found";
+
+    /// <summary>Provider policy: Telegram sign-in is allowed only for Admin accounts (linking/unlinking is allowed to any Active account).</summary>
+    public const string TelegramAdminOnly = "telegram_admin_only";
 }

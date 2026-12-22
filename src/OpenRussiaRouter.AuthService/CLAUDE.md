@@ -1,7 +1,7 @@
 # AuthService — CLAUDE.md
 
 Учётные записи, выдача сессионных токенов, жизненный цикл API-ключей, email-верификация,
-сброс/смена пароля, инвайты, внешний логин (Google/Yandex). **gRPC-сервер (порт 5001, в контейнере
+сброс/смена пароля, инвайты, внешний логин (Google/Yandex; Telegram — только для администраторов). **gRPC-сервер (порт 5001, в контейнере
 8080)** + HTTP `/health`. Layered: Domain → Application → Infrastructure. Своей HTTP-API,
 кроме health, нет.
 
@@ -97,10 +97,33 @@ DI-расширения — [AuthServiceExtensions.cs](Application/Extensions/Au
 `(FailedLoginCount, LockedUntilUtc)` до/после и вызывает `UpdateLoginThrottleAsync` только
 при реальном изменении. `IssueSession` минтит сессию без пароля (используется после `VerifyEmail`).
 
-Внешний логин — [ExternalLoginService.cs](Application/Services/ExternalLoginService.cs):
-резолв по `(provider, providerSub)`; если нет — линковка к существующему аккаунту по email
-(`AddExternalLoginAsync`), иначе `UserAccount.CreateForExternalLogin` + `ExternalLogin`
-одной транзакцией. Аналитика `UserVerified` эмитится только на ветке нового аккаунта.
+Внешний логин — [ExternalLoginService.cs](Application/Services/ExternalLoginService.cs).
+Провайдер нормализуется (`Trim().ToLowerInvariant()`); в новых методах привязок и входа
+`providerSub` дополнительно обрезается по краям.
+
+- **Google/Yandex (legacy-путь)** — `LoginOrRegisterWithExternalProviderAsync`: резолв по
+  `(provider, providerSub)`; если нет — линковка к существующему аккаунту по email
+  (`AddExternalLoginAsync`), иначе `UserAccount.CreateForExternalLogin` + `ExternalLogin`
+  одной транзакцией. Аналитика `UserVerified` эмитится только на ветке нового аккаунта.
+  Для `provider = "telegram"` этот путь **всегда** отклоняется с `telegram_admin_only` и не
+  создаёт пользователя или привязку.
+- **Telegram — только администраторы.** Политика проверяется в `ExternalLoginService`:
+  `LoginWithLinkedExternalProviderAsync` (не-Admin → `telegram_admin_only`, disabled →
+  `user_disabled`), `LinkExternalProviderAsync` (не-Admin → `telegram_admin_only`),
+  `UnlinkExternalProviderAsync` (не-Admin → `telegram_admin_only`, disabled → `user_disabled`).
+  Скрытие панели в WebApp — не замена этой проверке: RPC обязаны отклонять не-Admin сами.
+- `LoginWithLinkedExternalProviderAsync` входит только по уже существующей привязке
+  `(provider, provider_sub)`: никогда не создаёт аккаунт и не линкует по email. Возвращает
+  `email` и `IsNewUser = false`; сессия `orr_session_*` на 7 дней, как у остальных внешних
+  логинов. Нет привязки → `external_login_not_linked`.
+- `LinkExternalProviderAsync` добавляет привязку к существующему `Active`-аккаунту; для
+  Telegram `provider_sub` обязан быть каноническим положительным числом (`123`, но не `0123`,
+  `+123`, `-1`, `1.0`). Конфликт уникальности `(provider, provider_sub)` не перепривязывает
+  чужой аккаунт: своя привязка → `external_login_already_linked`, чужая →
+  `external_login_conflict`. `UnlinkExternalProviderAsync` удаляет только привязку,
+  принадлежащую `userId` (`external_login_not_found`, если её нет).
+  `ListExternalProvidersAsync` отдаёт все привязки пользователя (WebApp фильтрует
+  `provider = "telegram"`).
 
 **`LoginResult.IsNewUser` → `LoginResponse.is_new_user`** (proto, поле 6) выставляется по тому же
 условию, что и `UserVerified`: только когда этот вызов **создал** аккаунт. Линковка провайдера
@@ -140,6 +163,7 @@ DI-расширения — [AuthServiceExtensions.cs](Application/Extensions/Au
 |---|---|
 | Ключи (для gateway) | `ValidateApiKey` |
 | Логин | `Login`, `VerifyEmail` (возвращает `LoginResponse`), `LoginOrRegisterWithGoogle`, `LoginOrRegisterWithExternalProvider` |
+| Внешние провайдеры | `LoginWithLinkedExternalProvider`, `LinkExternalProvider`, `UnlinkExternalProvider`, `ListExternalProviders` |
 | Регистрация | `RegisterUser`, `ResendVerification`, `CreateInvite`, `CompleteInvite` |
 | Пароли | `ChangePassword`, `RequestPasswordReset`, `ResetPassword` |
 | API-ключи | `CreateApiKey`, `RenameApiKey`, `DisableApiKey`, `EnableApiKey`, `DeleteApiKey`, `ListApiKeys` |
@@ -149,6 +173,11 @@ DI-расширения — [AuthServiceExtensions.cs](Application/Extensions/Au
 - `LoginOrRegisterWithGoogle` оставлен для совместимости и делегирует в `ExternalLoginService`
   с провайдером `"google"`. Класс `GoogleAuthService` — **мёртвый код**: в DI не зарегистрирован
   и никем не вызывается.
+- `LoginWithLinkedExternalProvider` / `LinkExternalProvider` / `UnlinkExternalProvider` /
+  `ListExternalProviders` — аддитивные RPC для Telegram-входа и привязок. S2S-политик у них
+  нет (в AuthService вообще нет `ServiceAuthInterceptor`); admin-only для Telegram обеспечивает
+  `ExternalLoginService`. `ListExternalProviders` не проверяет роль и отдаёт привязки по
+  переданному `user_id` — WebApp передаёт только `User.GetUserId()`.
 - Из raw-key RPC реально используется только `ListAllNonDeletedApiKeysRaw`
   (ControlPlane, `GrpcRouterControlPlaneService`) и `GetFirstActiveApiKeyRaw` (WebApp,
   `/admin/gatewaytest`, `/admin/nodes`). `ListAllActiveApiKeysRaw` и `ListActiveApiKeyHashes`
@@ -166,6 +195,11 @@ DI-расширения — [AuthServiceExtensions.cs](Application/Extensions/Au
 `UpdateLoginThrottleAsync` там no-op (объект уже изменён). `UpdatePasswordHashAsync` пересобирает
 `UserAccount` (`PasswordHash` — get-only).
 
+Для привязок внешних провайдеров добавлены `ListExternalLoginsByUserAsync` (`order by created_at_utc asc, id asc`),
+`TryAddExternalLoginAsync` (`insert ... on conflict (provider, provider_sub) do nothing`, `false`
+при конфликте) и `RemoveExternalLoginAsync` (удаляет только строку с совпадающими `user_id`,
+`provider`, `provider_sub`). Все три реализованы и в PostgreSQL, и в in-memory репозитории.
+
 ## Схема БД (`db/migrations/auth/`, 12 файлов)
 
 | Таблица | Что |
@@ -173,7 +207,7 @@ DI-расширения — [AuthServiceExtensions.cs](Application/Extensions/Au
 | `auth.users` | id, email, role, status, `password_hash` (nullable — внешний логин), `display_name`, `max_api_keys` (default 10), `display_currency` (default `RUB`), `failed_login_count`, `locked_until_utc` |
 | `auth.api_keys` | prefix, `secret_hash` (unique), `raw_key`, `last_used_at_utc`, `disabled_at_utc`, `deleted_at_utc` |
 | `auth.invites` | `token_hash` (unique), role, expires/used |
-| `auth.external_logins` | `(provider, provider_sub)` unique, FK на users |
+| `auth.external_logins` | `(provider, provider_sub)` unique, FK на users; хранит привязки Google/Yandex и Telegram. Для Telegram отдельной таблицы/миграции нет — используется существующая уникальность пары |
 | `auth.email_verifications` | one-row-per-user (PK = user_id, on delete cascade): `code_hash`, expiry, `sent_at_utc`, `attempts` |
 | `auth.password_resets` | та же форма, что `email_verifications` |
 
@@ -213,7 +247,8 @@ DI-расширения — [AuthServiceExtensions.cs](Application/Extensions/Au
 
 ## Тесты (`tests/OpenRussiaRouter.AuthService.Tests`)
 
-Unit-тесты поверх `InMemoryAuthRepository` (домен, фасад, signup/reset/external-login, аналитика),
+Unit-тесты поверх `InMemoryAuthRepository` (домен, фасад, signup/reset/external-login, аналитика;
+Telegram-политика и привязки — `ExternalProviderLoginTests`),
 интеграционные — `GrpcAuthServiceIntegrationTests` через `WebApplicationFactory<Program>` (in-memory
 репозиторий, реальный gRPC-канал), Postgres-тесты — `PostgresTestDatabase` на Testcontainers
 (`postgres:16-alpine`, накатывает все `db/migrations/auth/*.sql`; без Docker `StartAsync` возвращает

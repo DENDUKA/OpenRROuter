@@ -20,6 +20,12 @@ Both scripts re-sync the tracked `compose.prod.yml`/`Caddyfile` every run, so th
 never hand-diverges from git. `.env` needs `RWT_PUBLIC_DOMAIN`, `ACME_EMAIL`, and (for
 live payments) `ROLLYPAY_*` + `PAYMENTS_ACTIVE_PROVIDER` — see `.env.example`.
 
+Telegram Login Widget (admin-only sign-in) is off unless both `TELEGRAM_LOGIN_BOT_TOKEN` and
+`TELEGRAM_LOGIN_BOT_USERNAME` are set in `.env` (username without `@`); `compose.prod.yml`
+passes them to WebApp as `Telegram__BotToken`/`Telegram__BotUsername`. The bot domain must be
+set in BotFather (`/setdomain` → `rawrter.com`), otherwise Telegram answers `Bot domain invalid`.
+Owner launch steps and the choice of bot are in the root `CLAUDE.md`.
+
 ## Layout on the server (`/opt/orr/`)
 
 ```

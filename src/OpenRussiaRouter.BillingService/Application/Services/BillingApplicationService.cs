@@ -840,6 +840,47 @@ public sealed partial class BillingApplicationService(
         return new GrantStartBalanceResult(true, entry.Id, null);
     }
 
+    /// <summary>
+    /// One-time Telegram channel bonus, independent of the start-balance promo. Amount must be
+    /// in (0, 100] USD; repeated calls return the existing entry without crediting twice.
+    /// </summary>
+    public async Task<GrantTelegramChannelBonusResult> GrantTelegramChannelBonusAsync(
+        string userId, decimal amountUsd, DateTimeOffset nowUtc, CancellationToken ct = default)
+    {
+        _ = Preconditions.RequireValue(userId, nameof(userId));
+        if (amountUsd <= 0 || amountUsd > 100)
+            return new GrantTelegramChannelBonusResult(false, null, "invalid_amount");
+
+        var existing = await repository.GetTelegramChannelBonusAsync(userId, ct).ConfigureAwait(false);
+        if (existing is not null)
+            return new GrantTelegramChannelBonusResult(false, existing.Id, null);
+
+        var newEntry = new LedgerEntry(
+            Guid.NewGuid().ToString("N"),
+            userId,
+            LedgerEntryType.TelegramChannelBonus,
+            MoneyAmount.Usd(amountUsd),
+            $"telegram_channel_bonus:{userId}",
+            $"Telegram channel bonus ${amountUsd:F2}",
+            nowUtc,
+            false);
+        var entry = await repository.AddLedgerEntryAsync(newEntry, ct).ConfigureAwait(false);
+
+        _topUpsPageKeysetCache.Clear();
+        return new GrantTelegramChannelBonusResult(entry.Id == newEntry.Id, entry.Id, null);
+    }
+
+    /// <summary>Read-only status of the one-time Telegram channel bonus.</summary>
+    public async Task<TelegramChannelBonusStatus> GetTelegramChannelBonusStatusAsync(
+        string userId, CancellationToken ct = default)
+    {
+        var normalizedUserId = Preconditions.RequireValue(userId, nameof(userId));
+        var entry = await repository.GetTelegramChannelBonusAsync(normalizedUserId, ct).ConfigureAwait(false);
+        return entry is null
+            ? new TelegramChannelBonusStatus(false, null, 0m, null)
+            : new TelegramChannelBonusStatus(true, entry.Id, entry.Amount.Amount, entry.CreatedAtUtc);
+    }
+
     public async Task<GrantFirstTopUpBonusResult> GrantFirstTopUpBonusAsync(
         string paymentId, DateTimeOffset nowUtc, CancellationToken ct = default)
     {

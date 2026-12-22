@@ -343,6 +343,10 @@ services:
       # Redirect URI registered in Google Cloud Console: https://rawrter.com/signin-google
       Google__ClientId: "${GOOGLE_CLIENT_ID:-}"
       Google__ClientSecret: "${GOOGLE_CLIENT_SECRET:-}"
+      # Telegram Login Widget (admin-only sign-in): both values must be set; empty values hide
+      # the widget and disable its endpoints. The bot domain must be set in BotFather.
+      Telegram__BotToken: "${TELEGRAM_LOGIN_BOT_TOKEN:-}"
+      Telegram__BotUsername: "${TELEGRAM_LOGIN_BOT_USERNAME:-}"
       # Data Protection key ring: persisted to a Docker volume so the antiforgery tokens
       # and cookie-auth session tickets survive container restarts. Without this every
       # restart silently mints a new key ring, logged-in users are kicked out, and stale

@@ -30,6 +30,181 @@
     </div>
 </div>
 
+@if (Model.IsAdmin && Model.TelegramEnabled)
+{
+    <div class="ws-panel">
+        <div class="ws-panel-header">@Localizer["Settings_TelegramHeader"]</div>
+        <div class="ws-panel-body">
+            @if (Model.TelegramMessage != null)
+            {
+                <div class="alert alert-success">@Model.TelegramMessage</div>
+            }
+            @if (Model.TelegramErrorMessage != null)
+            {
+                <div class="alert alert-danger">@Model.TelegramErrorMessage</div>
+            }
+            @if (Model.TelegramLinks.Count == 0)
+            {
+                <p class="ws-section-desc">@Localizer["Settings_TelegramNotLinked"]</p>
+                <div class="telegram-login">
+                    <script async src="https://telegram.org/js/telegram-widget.js?22"
+                            data-telegram-login="@Model.TelegramBotUsername"
+                            data-size="large"
+                            data-onauth="onOrrTelegramLink(user)"
+                            data-request-access="write"></script>
+                </div>
+                <form id="telegram-link-form" method="post" asp-page-handler="LinkTelegram" hidden>
+                    <input type="hidden" name="TelegramInput.Id" />
+                    <input type="hidden" name="TelegramInput.FirstName" />
+                    <input type="hidden" name="TelegramInput.LastName" />
+                    <input type="hidden" name="TelegramInput.Username" />
+                    <input type="hidden" name="TelegramInput.PhotoUrl" />
+                    <input type="hidden" name="TelegramInput.AuthDate" />
+                    <input type="hidden" name="TelegramInput.Hash" />
+                </form>
+            }
+            else
+            {
+                @foreach (var link in Model.TelegramLinks)
+                {
+                    <div class="ws-info-row">
+                        <span class="ws-info-label">@Localizer["Settings_TelegramLinkedLabel"]</span>
+                        <span>@Localizer["Settings_TelegramAccount", link.ProviderSub]</span>
+                    </div>
+                    <form method="post" asp-page-handler="UnlinkTelegram">
+                        <input type="hidden" name="providerSub" value="@link.ProviderSub" />
+                        <button type="submit" class="btn btn-secondary">@Localizer["Settings_TelegramUnlink"]</button>
+                    </form>
+                }
+            }
+        </div>
+    </div>
+    <script>
+        function onOrrTelegramLink(user) {
+            var form = document.getElementById('telegram-link-form');
+            if (!form || !user) return;
+            var values = {
+                Id: user.id,
+                FirstName: user.first_name,
+                LastName: user.last_name,
+                Username: user.username,
+                PhotoUrl: user.photo_url,
+                AuthDate: user.auth_date,
+                Hash: user.hash
+            };
+            Object.keys(values).forEach(function (field) {
+                var input = form.querySelector('input[name="TelegramInput.' + field + '"]');
+                if (input) input.value = values[field] == null ? '' : String(values[field]);
+            });
+            form.submit();
+        }
+    </script>
+}
+
+@if (Model.TelegramChannelBonusVisible)
+{
+    <div class="ws-panel">
+        <div class="ws-panel-header">@Localizer["Settings_TelegramChannelBonusHeader"]</div>
+        <div class="ws-panel-body">
+            @if (Model.TelegramChannelMessage != null)
+            {
+                <div class="alert alert-success" role="status">@Model.TelegramChannelMessage</div>
+            }
+            @if (Model.TelegramChannelErrorMessage != null)
+            {
+                <div class="alert alert-danger" role="alert">@Model.TelegramChannelErrorMessage</div>
+            }
+            <div class="ws-info-row">
+                <span class="ws-info-label">@Localizer["Settings_TelegramChannelBonusAmount"]</span>
+                <span>@Localizer["Settings_TelegramChannelBonusAmountValue", Model.TelegramChannelBonusAmountDisplay]</span>
+            </div>
+            <div class="ws-info-row">
+                <span class="ws-info-label">@Localizer["Settings_TelegramChannelTelegramStatus"]</span>
+                @if (Model.TelegramChannelTelegramLinked)
+                {
+                    <span>@Localizer["Settings_TelegramChannelTelegramLinked", Model.TelegramChannelTelegramUserId ?? ""]</span>
+                }
+                else
+                {
+                    <span>@Localizer["Settings_TelegramChannelTelegramNotLinked"]</span>
+                }
+            </div>
+            <p>
+                <a href="@Model.TelegramChannelBonusUrl" target="_blank" rel="noopener noreferrer">@Localizer["Settings_TelegramChannelLink"]</a>
+            </p>
+
+            @if (Model.TelegramChannelBonusGranted && Model.TelegramChannelMessage == null)
+            {
+                <div class="alert alert-success" role="status">@Localizer["Settings_TelegramChannelGrantedStatus"]</div>
+            }
+            else if (!Model.TelegramChannelBonusGranted && !Model.TelegramChannelTelegramLinked)
+            {
+                <p class="ws-section-desc">@Localizer["Settings_TelegramChannelLinkPrompt"]</p>
+                @if (Model.TelegramEnabled)
+                {
+                    <div class="telegram-login">
+                        <script async src="https://telegram.org/js/telegram-widget.js?22"
+                                data-telegram-login="@Model.TelegramBotUsername"
+                                data-size="large"
+                                data-onauth="onOrrTelegramChannelLink(user)"
+                                data-request-access="write"></script>
+                    </div>
+                    <form id="telegram-channel-link-form" method="post" asp-page-handler="LinkChannelTelegram" hidden>
+                        <input type="hidden" name="TelegramInput.Id" />
+                        <input type="hidden" name="TelegramInput.FirstName" />
+                        <input type="hidden" name="TelegramInput.LastName" />
+                        <input type="hidden" name="TelegramInput.Username" />
+                        <input type="hidden" name="TelegramInput.PhotoUrl" />
+                        <input type="hidden" name="TelegramInput.AuthDate" />
+                        <input type="hidden" name="TelegramInput.Hash" />
+                    </form>
+                }
+                else
+                {
+                    <div class="alert alert-warning" role="status">@Localizer["Settings_TelegramChannelTelegramUnavailable"]</div>
+                }
+            }
+            else
+            {
+                <p class="ws-section-desc">@Localizer["Settings_TelegramChannelLinkedPrompt"]</p>
+                @if (Model.TelegramChannelCheckAvailable)
+                {
+                    <form method="post" asp-page-handler="CheckTelegramChannel">
+                        <button type="submit" class="btn btn-primary">@Localizer["Settings_TelegramChannelCheckButton"]</button>
+                    </form>
+                }
+                else
+                {
+                    <div class="alert alert-warning" role="status">@Localizer["Settings_TelegramChannelCheckUnavailable"]</div>
+                }
+            }
+        </div>
+    </div>
+    @if (!Model.TelegramChannelBonusGranted && !Model.TelegramChannelTelegramLinked && Model.TelegramEnabled)
+    {
+        <script>
+            function onOrrTelegramChannelLink(user) {
+                var form = document.getElementById('telegram-channel-link-form');
+                if (!form || !user) return;
+                var values = {
+                    Id: user.id,
+                    FirstName: user.first_name,
+                    LastName: user.last_name,
+                    Username: user.username,
+                    PhotoUrl: user.photo_url,
+                    AuthDate: user.auth_date,
+                    Hash: user.hash
+                };
+                Object.keys(values).forEach(function (field) {
+                    var input = form.querySelector('input[name="TelegramInput.' + field + '"]');
+                    if (input) input.value = values[field] == null ? '' : String(values[field]);
+                });
+                form.submit();
+            }
+        </script>
+    }
+}
+
 <div class="ws-panel">
     <div class="ws-panel-header">@Localizer["Settings_DisplayPrefHeader"]</div>
     <div class="ws-panel-body">

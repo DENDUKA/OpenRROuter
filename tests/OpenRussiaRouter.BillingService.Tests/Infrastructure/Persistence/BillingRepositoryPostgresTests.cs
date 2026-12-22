@@ -14,6 +14,36 @@ public sealed class BillingRepositoryPostgresTests
 {
     [Fact]
     [Trait("Category", "PostgreSQL")]
+    public async Task TelegramChannelBonusEntry_IsListedInTopUpsAndResolvableByUserId()
+    {
+        await using var database = await PostgresTestDatabase.StartAsync();
+        if (database is null) return;
+        database.ApplyMigration();
+        database.Truncate();
+        var repository = new BillingRepository(new BillingDbConnectionFactory(database.ConnectionString));
+        var now = new DateTimeOffset(2026, 12, 22, 10, 0, 0, TimeSpan.Zero);
+
+        await repository.AddLedgerEntryAsync(new LedgerEntry(
+            "tg-bonus-ledger-1", "user-1", LedgerEntryType.TelegramChannelBonus,
+            MoneyAmount.Usd(0.40m), "telegram_channel_bonus:user-1",
+            "Telegram channel bonus $0.40", now, false));
+
+        var entry = await repository.GetTelegramChannelBonusAsync("user-1");
+        entry.Should().NotBeNull();
+        entry!.Id.Should().Be("tg-bonus-ledger-1");
+        entry.Type.Should().Be(LedgerEntryType.TelegramChannelBonus);
+        entry.Amount.Amount.Should().Be(0.40m);
+        entry.CreatedAtUtc.Should().Be(now);
+        (await repository.GetTelegramChannelBonusAsync("user-2")).Should().BeNull();
+        (await repository.GetBalanceAsync("user-1")).Amount.Should().Be(0.40m);
+        (await repository.ListTopUpsAsync("user-1", 10)).Items
+            .Should().ContainSingle(e => e.Type == LedgerEntryType.TelegramChannelBonus);
+        (await repository.ListAllTopUpsAsync(50, userIds: ["user-1"])).Items
+            .Should().ContainSingle(e => e.Type == LedgerEntryType.TelegramChannelBonus);
+    }
+
+    [Fact]
+    [Trait("Category", "PostgreSQL")]
     public async Task AcquireStalePayments_PersistentLeasePreventsSecondWorker()
     {
         await using var database = await PostgresTestDatabase.StartAsync();

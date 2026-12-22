@@ -180,6 +180,14 @@ public class BillingProvider(BillingGrpc.BillingServiceClient client)
     public virtual Task<OpenRussiaRouter.Contracts.Billing.GrantFirstTopUpBonusResult> GrantFirstTopUpBonusAsync(string paymentId, CancellationToken cancellationToken = default)
         => _payments.GrantFirstTopUpBonusAsync(paymentId, cancellationToken);
 
+    public virtual Task<OpenRussiaRouter.Contracts.Billing.GrantTelegramChannelBonusResult> GrantTelegramChannelBonusAsync(
+        string userId, decimal amountUsd, CancellationToken cancellationToken = default)
+        => _payments.GrantTelegramChannelBonusAsync(userId, amountUsd, cancellationToken);
+
+    public virtual Task<TelegramChannelBonusStatusInfo> GetTelegramChannelBonusStatusAsync(
+        string userId, CancellationToken cancellationToken = default)
+        => _payments.GetTelegramChannelBonusStatusAsync(userId, cancellationToken);
+
     // ── Subscriptions ────────────────────────────────────────────────────────
 
     /// <summary>

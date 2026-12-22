@@ -101,4 +101,58 @@
   <data name="Settings_InvalidLanguage" xml:space="preserve">
     <value>Неподдерживаемый язык.</value>
   </data>
+  <data name="Settings_TelegramHeader" xml:space="preserve">
+    <value>Telegram</value>
+  </data>
+  <data name="Settings_TelegramNotLinked" xml:space="preserve">
+    <value>Привяжите Telegram-аккаунт, чтобы входить на сайт через Telegram. Доступно только администраторам.</value>
+  </data>
+  <data name="Settings_TelegramLinkedLabel" xml:space="preserve">
+    <value>Привязанный Telegram</value>
+  </data>
+  <data name="Settings_TelegramAccount" xml:space="preserve">
+    <value>Telegram ID: {0}</value>
+  </data>
+  <data name="Settings_TelegramUnlink" xml:space="preserve">
+    <value>Отвязать Telegram</value>
+  </data>
+  <data name="Settings_TelegramChannelBonusHeader" xml:space="preserve">
+    <value>Бонус за Telegram-канал</value>
+  </data>
+  <data name="Settings_TelegramChannelBonusAmount" xml:space="preserve">
+    <value>Бонус</value>
+  </data>
+  <data name="Settings_TelegramChannelBonusAmountValue" xml:space="preserve">
+    <value>${0} на баланс</value>
+  </data>
+  <data name="Settings_TelegramChannelTelegramStatus" xml:space="preserve">
+    <value>Telegram</value>
+  </data>
+  <data name="Settings_TelegramChannelTelegramNotLinked" xml:space="preserve">
+    <value>не привязан</value>
+  </data>
+  <data name="Settings_TelegramChannelTelegramLinked" xml:space="preserve">
+    <value>привязан (ID: {0})</value>
+  </data>
+  <data name="Settings_TelegramChannelLink" xml:space="preserve">
+    <value>Перейти в канал</value>
+  </data>
+  <data name="Settings_TelegramChannelLinkPrompt" xml:space="preserve">
+    <value>Привяжите Telegram и подпишитесь на канал — бонус начислится автоматически после проверки подписки.</value>
+  </data>
+  <data name="Settings_TelegramChannelLinkedPrompt" xml:space="preserve">
+    <value>Подпишитесь на канал и нажмите «Проверить подписку» — бонус начислится автоматически.</value>
+  </data>
+  <data name="Settings_TelegramChannelGrantedStatus" xml:space="preserve">
+    <value>Бонус начислен</value>
+  </data>
+  <data name="Settings_TelegramChannelCheckButton" xml:space="preserve">
+    <value>Проверить подписку</value>
+  </data>
+  <data name="Settings_TelegramChannelTelegramUnavailable" xml:space="preserve">
+    <value>Привязка Telegram временно недоступна.</value>
+  </data>
+  <data name="Settings_TelegramChannelCheckUnavailable" xml:space="preserve">
+    <value>Проверка подписки временно недоступна.</value>
+  </data>
 </root>

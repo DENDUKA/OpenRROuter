@@ -73,7 +73,28 @@ export type GetUpdatesResult =
       retryAfterMs?: number;
     };
 
-export interface TelegramTransport {
+export type ChatMemberStatus =
+  | 'creator'
+  | 'administrator'
+  | 'member'
+  | 'restricted'
+  | 'left'
+  | 'kicked';
+
+export type GetChatMemberResult =
+  | { ok: true; isMember: boolean; status: ChatMemberStatus }
+  | {
+      ok: false;
+      reason: 'timeout' | 'connect' | 'network' | 'http' | 'api' | 'invalid';
+      status?: number;
+    };
+
+/** Узкий контракт проверки членства: используется только отдельным ботом канала. */
+export interface ChannelMemberChecker {
+  getChatMember(chatId: string, userId: string): Promise<GetChatMemberResult>;
+}
+
+export interface TelegramTransport extends ChannelMemberChecker {
   sendMessage(text: string, options?: SendMessageOptions): Promise<SendOutcome>;
   answerCallbackQuery(callbackQueryId: string, text?: string): Promise<boolean>;
   setMyCommands(commands: TelegramCommand[]): Promise<boolean>;
@@ -349,5 +370,86 @@ export function createTelegramTransport(options: TelegramOptions, deps: Telegram
     }
   }
 
-  return { sendMessage, answerCallbackQuery, setMyCommands, getUpdates };
+  function numericOrString(value: string): number | string {
+    if (/^-?\d+$/.test(value)) {
+      const parsed = Number(value);
+      if (Number.isSafeInteger(parsed)) return parsed;
+    }
+    return value;
+  }
+
+  /**
+   * getChatMember для отдельного бота канала. Один запрос с таймаутом, без повторов.
+   * Наружу возвращаются только нормализованные поля; тело ответа Telegram и токен
+   * не попадают ни в результат, ни в логи (токен вырезается sanitizeError).
+   */
+  async function getChatMember(chatId: string, userId: string): Promise<GetChatMemberResult> {
+    const url = `${apiBase}/bot${options.botToken}/getChatMember`;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), requestTimeoutMs);
+    let res: Response;
+    try {
+      res = await fetchFn(url, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          chat_id: numericOrString(chatId),
+          user_id: numericOrString(userId),
+        }),
+        signal: controller.signal,
+      });
+    } catch (err) {
+      clearTimeout(timer);
+      const reason = controller.signal.aborted ? 'timeout' : isConnectError(err) ? 'connect' : 'network';
+      logger?.warn('telegram_get_chat_member_failed', {
+        reason,
+        error: sanitizeError(err, options.botToken),
+      });
+      return { ok: false, reason };
+    }
+    clearTimeout(timer);
+
+    if (!res.ok) {
+      logger?.warn('telegram_get_chat_member_failed', { reason: 'http', status: res.status });
+      return { ok: false, reason: 'http', status: res.status };
+    }
+
+    try {
+      const body = (await res.json()) as { ok?: unknown; result?: unknown };
+      if (body.ok !== true) {
+        logger?.warn('telegram_get_chat_member_failed', { reason: 'api' });
+        return { ok: false, reason: 'api' };
+      }
+      const result = body.result;
+      if (typeof result !== 'object' || result === null || Array.isArray(result)) {
+        logger?.warn('telegram_get_chat_member_failed', { reason: 'invalid' });
+        return { ok: false, reason: 'invalid' };
+      }
+      const record = result as Record<string, unknown>;
+      const status = record.status;
+      if (typeof status !== 'string') {
+        logger?.warn('telegram_get_chat_member_failed', { reason: 'invalid' });
+        return { ok: false, reason: 'invalid' };
+      }
+      switch (status) {
+        case 'creator':
+        case 'administrator':
+        case 'member':
+          return { ok: true, isMember: true, status };
+        case 'restricted':
+          return { ok: true, isMember: record.is_member === true, status };
+        case 'left':
+        case 'kicked':
+          return { ok: true, isMember: false, status };
+        default:
+          logger?.warn('telegram_get_chat_member_failed', { reason: 'invalid' });
+          return { ok: false, reason: 'invalid' };
+      }
+    } catch {
+      logger?.warn('telegram_get_chat_member_failed', { reason: 'invalid' });
+      return { ok: false, reason: 'invalid' };
+    }
+  }
+
+  return { sendMessage, answerCallbackQuery, setMyCommands, getUpdates, getChatMember };
 }

@@ -96,6 +96,51 @@ public class AuthProvider(AuthGrpc.AuthServiceClient client)
         return new LoginResponse(response.SessionToken, response.UserId, response.Role, email, response.IsNewUser);
     }
 
+    /// <summary>
+    /// Signs in through an already linked external provider. Throws <see cref="AuthException"/>
+    /// with the AuthService error code on rejection; never creates or auto-links an account.
+    /// </summary>
+    public virtual async Task<LoginResponse> LoginWithLinkedExternalProviderAsync(string provider, string providerSub, CancellationToken cancellationToken = default)
+    {
+        var response = await client.LoginWithLinkedExternalProviderAsync(
+            new LoginWithLinkedExternalProviderRequest { Provider = provider, ProviderSub = providerSub },
+            cancellationToken: cancellationToken);
+        if (!response.Succeeded)
+            throw new AuthException(response.ErrorCode);
+        return new LoginResponse(response.SessionToken, response.UserId, response.Role, response.Email, response.IsNewUser);
+    }
+
+    public virtual async Task LinkExternalProviderAsync(string userId, string provider, string providerSub, CancellationToken cancellationToken = default)
+    {
+        var response = await client.LinkExternalProviderAsync(
+            new LinkExternalProviderRequest { UserId = userId, Provider = provider, ProviderSub = providerSub },
+            cancellationToken: cancellationToken);
+        if (!response.Succeeded)
+            throw new AuthException(response.ErrorCode);
+    }
+
+    public virtual async Task UnlinkExternalProviderAsync(string userId, string provider, string providerSub, CancellationToken cancellationToken = default)
+    {
+        var response = await client.UnlinkExternalProviderAsync(
+            new UnlinkExternalProviderRequest { UserId = userId, Provider = provider, ProviderSub = providerSub },
+            cancellationToken: cancellationToken);
+        if (!response.Succeeded)
+            throw new AuthException(response.ErrorCode);
+    }
+
+    public virtual async Task<IReadOnlyList<LinkedExternalProviderInfo>> ListExternalProvidersAsync(string userId, CancellationToken cancellationToken = default)
+    {
+        var response = await client.ListExternalProvidersAsync(
+            new ListExternalProvidersRequest { UserId = userId },
+            cancellationToken: cancellationToken);
+        return response.Providers
+            .Select(p => new LinkedExternalProviderInfo(
+                p.Provider,
+                p.ProviderSub,
+                DateTimeOffset.FromUnixTimeSeconds(p.CreatedAtUnixTimeSeconds)))
+            .ToList();
+    }
+
     public async Task<InviteCompletionResponse> CompleteInviteAsync(string rawToken, string password, CancellationToken cancellationToken = default)
     {
         var response = await client.CompleteInviteAsync(new CompleteInviteRequest { RawToken = rawToken, Password = password }, cancellationToken: cancellationToken);

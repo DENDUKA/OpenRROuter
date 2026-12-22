@@ -15,7 +15,7 @@ public sealed partial class BillingRepository
         var items = (await connection.QueryAsync<LedgerEntryEntity>(new CommandDefinition(
                 LedgerEntrySelectSql +
                 """
-                where user_id = @UserId and type in ('VirtualTopUp','ExternalTopUp','Promo1')
+                where user_id = @UserId and type in ('VirtualTopUp','ExternalTopUp','Promo1','TelegramChannelBonus')
                 order by created_at_utc desc, id desc
                 limit @Limit;
                 """,
@@ -41,7 +41,7 @@ public sealed partial class BillingRepository
         using var connection = connectionFactory.CreateConnection();
 
         const string baseWhere = """
-            where type in ('VirtualTopUp','ExternalTopUp','Promo1')
+            where type in ('VirtualTopUp','ExternalTopUp','Promo1','TelegramChannelBonus')
               and (@UserIds::text[] is null or user_id = any(@UserIds::text[]))
               and (@MinAmountUsd::numeric is null or amount >= @MinAmountUsd::numeric)
               and (@MaxAmountUsd::numeric is null or amount <= @MaxAmountUsd::numeric)
@@ -336,6 +336,17 @@ public sealed partial class BillingRepository
             "select id from billing.ledger_entries where user_id = @UserId and idempotency_key = @Key limit 1;",
             new { UserId = userId, Key = $"promo1:{userId}" },
             cancellationToken: ct)).ConfigureAwait(false);
+    }
+
+    public async Task<LedgerEntry?> GetTelegramChannelBonusAsync(string userId, CancellationToken ct = default)
+    {
+        using var connection = connectionFactory.CreateConnection();
+        var entity = await connection.QuerySingleOrDefaultAsync<LedgerEntryEntity>(new CommandDefinition(
+            LedgerEntrySelectSql +
+            "where user_id = @UserId and idempotency_key = @Key limit 1;",
+            new { UserId = userId, Key = $"telegram_channel_bonus:{userId}" },
+            cancellationToken: ct)).ConfigureAwait(false);
+        return entity is null ? null : BillingPersistenceMapper.ToDomain(entity);
     }
 
     public async Task<bool> HasUserHadPaidTopUpAsync(string userId, string? excludePaymentId = null, CancellationToken ct = default)

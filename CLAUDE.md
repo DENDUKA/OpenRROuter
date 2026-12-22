@@ -186,7 +186,7 @@ OpenAI-совместимый LLM-шлюз с $-биллингом: .NET 8 ми�
 | Проект в `src/` | Роль | Порт |
 |---|---|---|
 | `OpenRussiaRouter.ApiGateway` | Публичный HTTP-вход, OpenAI-совместимый API. Владеет схемой `gateway` (usage-outbox), миграции катает на старте | HTTP (в контейнере 8080) |
-| `OpenRussiaRouter.AuthService` | Пользователи, сессии, API-ключи, email-верификация, инвайты, внешний логин (Google/Yandex) | gRPC 5001 |
+| `OpenRussiaRouter.AuthService` | Пользователи, сессии, API-ключи, email-верификация, инвайты, внешний логин (Google/Yandex; Telegram — только для администраторов) | gRPC 5001 |
 | `OpenRussiaRouter.BillingService` | Балансовый леджер, каталог моделей/цен, usage, платежи и FX, spend-лимиты, аномалии, теги | gRPC 5002 |
 | `OpenRussiaRouter.ControlPlane` | Реестр нод 9Router, health, лизинг, capability-routing, синк ключей | gRPC 5003 |
 | `OpenRussiaRouter.ContentService` | Каталог сторонних инструментов (Tools) для подключения к API; markdown-описания, картинки, s2s-защита админских RPC | gRPC 5007 |
@@ -328,7 +328,8 @@ OpenAI-совместимый LLM-шлюз с $-биллингом: .NET 8 ми�
 файла как есть, в нижнем регистре: `Workspace/ApiKeys.cshtml` → `/workspace/apikeys`, а не
 `/workspace/api-keys`. Не угадывай путь — проверяй по `@page` или по имени `.cshtml`.
 
-Публичные: `/` (лендинг), `/login`, `/signup` → `/verify-email`, `/forgot-password` →
+Публичные: `/` (лендинг), `/login` (пароль, Google/Yandex OAuth, Telegram Login Widget — только
+для администраторов), `/signup` → `/verify-email`, `/forgot-password` →
 `/reset-password`, `/invite/{token}`, `/models`, `/models/{provider}/{slug}`, `/providers`,
 `/providers/{id}`, `/tools`, `/tools/{id}`, `/docs`, `/support`, `/legal/offer`,
 `/legal/privacy`, `/pay/mock/{paymentId}`, `/logout`,
@@ -343,6 +344,44 @@ OpenAI-совместимый LLM-шлюз с $-биллингом: .NET 8 ми�
 `/admin/nodes`, `/admin/nodes/{nodeId}`, `/admin/nodes/{nodeId}/edit`,
 `/admin/nodes/{nodeId}/provider-limits`, `/admin/anomalies`, `/admin/requests`, `/admin/broadcast`,
 `/admin/gatewaytest`.
+
+### Telegram-вход (только администраторы)
+
+Telegram Login Widget встроен в `/login` (вход) и `/workspace/settings` (привязка/отвязка
+администратором) и работает через AuthService. **Telegram-вход не создаёт и не привязывает
+аккаунт автоматически:** вход разрешён только по уже существующей записи `auth.external_logins`
+с `provider = "telegram"` и только аккаунту с ролью `Admin`; legacy
+`LoginOrRegisterWithExternalProvider(provider = "telegram")` всегда отклоняется
+`telegram_admin_only`. Новые RPC `LoginWithLinkedExternalProvider`, `LinkExternalProvider`,
+`UnlinkExternalProvider`, `ListExternalProviders` — аддитивное расширение `auth.proto`; миграций
+нет (используется `unique(provider, provider_sub)` в `auth.external_logins`). Детали проверки
+подписи, CSP и обработчиков — в [WebApp/CLAUDE.md](src/OpenRussiaRouter.WebApp/CLAUDE.md),
+политика и репозиторий — в [AuthService/CLAUDE.md](src/OpenRussiaRouter.AuthService/CLAUDE.md).
+
+**Конфигурация.** WebApp читает `Telegram:BotToken` и `Telegram:BotUsername` (env
+`Telegram__BotToken`/`Telegram__BotUsername`; в `deploy/compose/compose.prod.yml` они берутся из
+`TELEGRAM_LOGIN_BOT_TOKEN`/`TELEGRAM_LOGIN_BOT_USERNAME`). Оба значения обязательны: при пустом
+любом из них виджет скрыт, POST-обработчики возвращают 404, а CSP не расширяется
+(`telegram.org` в `script-src` и `oauth.telegram.org` в `frame-src` добавляются только при
+включённом входе). `Telegram:BotToken` — секрет: только env/secret, не в git и не в логах;
+`BotUsername` указывается без `@`.
+
+**Шаги владельца для запуска (прод-предпосылки проверены 2026-12-22, только чтение):**
+
+1. Выбрать бота. Существующий бот `rawrter-tg-bot` (`@rawrtersupbot`) технически подходит:
+   long polling и Login Widget не конфликтуют, webhook не установлен. Отдельный бот нужен только
+   для брендирования виджета или изоляции токена.
+2. В `@BotFather` выполнить `/setdomain` для выбранного бота и указать `rawrter.com` (без
+   `https://`). Без этого embed Login Widget отвечает `Bot domain invalid` даже при валидных ключах.
+3. В `/opt/orr/.env` на прод-хосте (вне git) добавить `TELEGRAM_LOGIN_BOT_TOKEN` и
+   `TELEGRAM_LOGIN_BOT_USERNAME`; username — без `@`. Если используется существующий бот, токен
+   уже лежит в `/opt/rawrter-tg-bot/.env` и в документацию/отчёты не переносится.
+4. Убедиться, что `deploy/compose/compose.prod.yml` (а не только `/opt/orr/compose.yml`, который
+   перезаписывается при выкладке) содержит маппинг `Telegram__BotToken`/`Telegram__BotUsername`
+   в `webapp`; выкатить обычным `update-prod.sh` (он пересобирает все .NET-сервисы; отдельной
+   миграции БД нет).
+5. Войти администратором, в `/workspace/settings` привязать свой Telegram, затем выйти и войти
+   через виджет на `/login`. Не-администратору привязка и вход запрещены.
 
 ## Платежи и пополнение баланса
 

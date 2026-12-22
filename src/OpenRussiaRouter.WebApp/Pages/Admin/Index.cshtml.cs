@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using OpenRussiaRouter.WebApp.Services;
 using OpenRussiaRouter.WebApp.Services.Billing;
+using OpenRussiaRouter.WebApp.Services.Promotions;
 
 namespace OpenRussiaRouter.WebApp.Pages.Admin;
 
@@ -23,6 +24,21 @@ public class IndexModel(BillingProvider billingProvider, ApiBaseUrlResolver apiB
     [BindProperty]
     public decimal FirstTopUpPercent { get; set; } = 20.00m;
 
+    [BindProperty]
+    public bool TelegramChannelEnabled { get; set; }
+
+    [BindProperty]
+    public decimal TelegramChannelAmountUsd { get; set; } = TelegramChannelBonusSettings.DefaultAmountUsd;
+
+    [BindProperty]
+    public string TelegramChannelUrl { get; set; } = "";
+
+    [BindProperty]
+    public string TelegramChannelChatId { get; set; } = "";
+
+    [BindProperty]
+    public bool TelegramChannelAdminOnly { get; set; } = true;
+
     public string? SaveMessage { get; set; }
     public string? ErrorMessage { get; set; }
 
@@ -32,10 +48,7 @@ public class IndexModel(BillingProvider billingProvider, ApiBaseUrlResolver apiB
         {
             PublicApiBaseUrl = await billingProvider.GetPlatformSettingAsync(
                 PlatformSettingKeys.PublicApiBaseUrl, HttpContext.RequestAborted) ?? "";
-            StartBalanceEnabled = await GetBoolSettingAsync(PlatformSettingKeys.PromotionsStartBalanceEnabled);
-            StartBalanceAmountUsd = await GetDecimalSettingAsync(PlatformSettingKeys.PromotionsStartBalanceAmountUsd, 1.00m);
-            FirstTopUpEnabled = await GetBoolSettingAsync(PlatformSettingKeys.PromotionsFirstTopUpEnabled);
-            FirstTopUpPercent = await GetDecimalSettingAsync(PlatformSettingKeys.PromotionsFirstTopUpPercent, 20.00m);
+            await LoadPromoSettingsAsync();
         }
         catch (Exception ex)
         {
@@ -80,6 +93,20 @@ public class IndexModel(BillingProvider billingProvider, ApiBaseUrlResolver apiB
                 return Page();
             }
 
+            if (!TelegramChannelBonusSettingsRules.TryNormalize(
+                    TelegramChannelEnabled,
+                    TelegramChannelAmountUsd,
+                    TelegramChannelUrl,
+                    TelegramChannelChatId,
+                    TelegramChannelAdminOnly,
+                    out var telegramChannel,
+                    out var telegramChannelError))
+            {
+                ErrorMessage = telegramChannelError;
+                await ReloadPromoSettingsAsync();
+                return Page();
+            }
+
             await billingProvider.SetPlatformSettingAsync(
                 PlatformSettingKeys.PromotionsStartBalanceEnabled, StartBalanceEnabled.ToString(), HttpContext.RequestAborted);
             await billingProvider.SetPlatformSettingAsync(
@@ -88,6 +115,23 @@ public class IndexModel(BillingProvider billingProvider, ApiBaseUrlResolver apiB
                 PlatformSettingKeys.PromotionsFirstTopUpEnabled, FirstTopUpEnabled.ToString(), HttpContext.RequestAborted);
             await billingProvider.SetPlatformSettingAsync(
                 PlatformSettingKeys.PromotionsFirstTopUpPercent, FirstTopUpPercent.ToString("F2", System.Globalization.CultureInfo.InvariantCulture), HttpContext.RequestAborted);
+
+            await billingProvider.SetPlatformSettingAsync(
+                PlatformSettingKeys.PromotionsTelegramChannelEnabled, telegramChannel.Enabled.ToString(), HttpContext.RequestAborted);
+            await billingProvider.SetPlatformSettingAsync(
+                PlatformSettingKeys.PromotionsTelegramChannelAmountUsd, telegramChannel.AmountUsd.ToString("F2", System.Globalization.CultureInfo.InvariantCulture), HttpContext.RequestAborted);
+            await billingProvider.SetPlatformSettingAsync(
+                PlatformSettingKeys.PromotionsTelegramChannelUrl, telegramChannel.Url, HttpContext.RequestAborted);
+            await billingProvider.SetPlatformSettingAsync(
+                PlatformSettingKeys.PromotionsTelegramChannelChatId, telegramChannel.ChatId, HttpContext.RequestAborted);
+            await billingProvider.SetPlatformSettingAsync(
+                PlatformSettingKeys.PromotionsTelegramChannelAdminOnly, telegramChannel.AdminOnly.ToString(), HttpContext.RequestAborted);
+
+            TelegramChannelEnabled = telegramChannel.Enabled;
+            TelegramChannelAmountUsd = telegramChannel.AmountUsd;
+            TelegramChannelUrl = telegramChannel.Url;
+            TelegramChannelChatId = telegramChannel.ChatId;
+            TelegramChannelAdminOnly = telegramChannel.AdminOnly;
             SaveMessage = "Promotion settings saved.";
         }
         catch (Exception ex)
@@ -103,10 +147,7 @@ public class IndexModel(BillingProvider billingProvider, ApiBaseUrlResolver apiB
     {
         try
         {
-            StartBalanceEnabled = await GetBoolSettingAsync(PlatformSettingKeys.PromotionsStartBalanceEnabled);
-            StartBalanceAmountUsd = await GetDecimalSettingAsync(PlatformSettingKeys.PromotionsStartBalanceAmountUsd, 1.00m);
-            FirstTopUpEnabled = await GetBoolSettingAsync(PlatformSettingKeys.PromotionsFirstTopUpEnabled);
-            FirstTopUpPercent = await GetDecimalSettingAsync(PlatformSettingKeys.PromotionsFirstTopUpPercent, 20.00m);
+            await LoadPromoSettingsAsync();
         }
         catch (Exception ex)
         {
@@ -114,10 +155,27 @@ public class IndexModel(BillingProvider billingProvider, ApiBaseUrlResolver apiB
         }
     }
 
-    private async Task<bool> GetBoolSettingAsync(string key)
+    private async Task LoadPromoSettingsAsync()
+    {
+        StartBalanceEnabled = await GetBoolSettingAsync(PlatformSettingKeys.PromotionsStartBalanceEnabled);
+        StartBalanceAmountUsd = await GetDecimalSettingAsync(PlatformSettingKeys.PromotionsStartBalanceAmountUsd, 1.00m);
+        FirstTopUpEnabled = await GetBoolSettingAsync(PlatformSettingKeys.PromotionsFirstTopUpEnabled);
+        FirstTopUpPercent = await GetDecimalSettingAsync(PlatformSettingKeys.PromotionsFirstTopUpPercent, 20.00m);
+        TelegramChannelEnabled = await GetBoolSettingAsync(PlatformSettingKeys.PromotionsTelegramChannelEnabled);
+        TelegramChannelAmountUsd = await GetDecimalSettingAsync(
+            PlatformSettingKeys.PromotionsTelegramChannelAmountUsd, TelegramChannelBonusSettings.DefaultAmountUsd);
+        TelegramChannelUrl = (await billingProvider.GetPlatformSettingAsync(
+            PlatformSettingKeys.PromotionsTelegramChannelUrl, HttpContext.RequestAborted)) ?? "";
+        TelegramChannelChatId = (await billingProvider.GetPlatformSettingAsync(
+            PlatformSettingKeys.PromotionsTelegramChannelChatId, HttpContext.RequestAborted)) ?? "";
+        TelegramChannelAdminOnly = await GetBoolSettingAsync(
+            PlatformSettingKeys.PromotionsTelegramChannelAdminOnly, defaultValue: true);
+    }
+
+    private async Task<bool> GetBoolSettingAsync(string key, bool defaultValue = false)
     {
         var raw = await billingProvider.GetPlatformSettingAsync(key, HttpContext.RequestAborted);
-        return bool.TryParse(raw, out var v) && v;
+        return raw is null ? defaultValue : bool.TryParse(raw, out var v) ? v : defaultValue;
     }
 
     private async Task<decimal> GetDecimalSettingAsync(string key, decimal defaultValue)

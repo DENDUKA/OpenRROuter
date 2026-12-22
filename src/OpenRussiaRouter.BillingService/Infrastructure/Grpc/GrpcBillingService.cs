@@ -1174,6 +1174,41 @@ public sealed class GrpcBillingService(
         };
     }
 
+    public override async Task<GrantTelegramChannelBonusResponse> GrantTelegramChannelBonus(
+        GrantTelegramChannelBonusRequest request,
+        ServerCallContext context)
+    {
+        var amountUsd = decimal.TryParse(request.AmountUsd, NumberStyles.Number, CultureInfo.InvariantCulture, out var v) ? v : 0m;
+        var result = await billing.GrantTelegramChannelBonusAsync(
+            request.UserId, amountUsd, DateTimeOffset.UtcNow,
+            context?.CancellationToken ?? CancellationToken.None).ConfigureAwait(false);
+        return new GrantTelegramChannelBonusResponse
+        {
+            Granted = result.Granted,
+            LedgerEntryId = result.LedgerEntryId ?? string.Empty,
+            ErrorCode = result.ErrorCode ?? string.Empty
+        };
+    }
+
+    public override async Task<GetTelegramChannelBonusStatusResponse> GetTelegramChannelBonusStatus(
+        GetTelegramChannelBonusStatusRequest request,
+        ServerCallContext context)
+    {
+        if (string.IsNullOrWhiteSpace(request.UserId))
+            return new GetTelegramChannelBonusStatusResponse();
+
+        var status = await billing.GetTelegramChannelBonusStatusAsync(
+            request.UserId,
+            context?.CancellationToken ?? CancellationToken.None).ConfigureAwait(false);
+        return new GetTelegramChannelBonusStatusResponse
+        {
+            HasBonus = status.HasBonus,
+            AmountUsd = status.HasBonus ? status.AmountUsd.ToString(CultureInfo.InvariantCulture) : string.Empty,
+            GrantedAtUtc = status.GrantedAtUtc?.ToString("O", CultureInfo.InvariantCulture) ?? string.Empty,
+            LedgerEntryId = status.LedgerEntryId ?? string.Empty
+        };
+    }
+
     public override async Task<HasUserHadPaidTopUpResponse> HasUserHadPaidTopUp(
         HasUserHadPaidTopUpRequest request,
         ServerCallContext context)

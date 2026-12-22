@@ -59,6 +59,17 @@ public interface IAuthRepository
 
     Task AddUserWithExternalLoginAsync(UserAccount user, ExternalLogin login, CancellationToken ct = default);
 
+    Task<IReadOnlyCollection<ExternalLogin>> ListExternalLoginsByUserAsync(string userId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Inserts a link unless the unique <c>(provider, provider_sub)</c> pair already exists.
+    /// Returns false on conflict instead of throwing so callers can report a stable error code.
+    /// </summary>
+    Task<bool> TryAddExternalLoginAsync(ExternalLogin login, CancellationToken ct = default);
+
+    /// <summary>Removes a link only when it belongs to <paramref name="userId"/>.</summary>
+    Task<bool> RemoveExternalLoginAsync(string userId, string provider, string providerSub, CancellationToken ct = default);
+
     Task AddUserWithEmailVerificationAsync(UserAccount user, EmailVerification verification, CancellationToken ct = default);
 
     Task<EmailVerification?> GetEmailVerificationAsync(string userId, CancellationToken ct = default);

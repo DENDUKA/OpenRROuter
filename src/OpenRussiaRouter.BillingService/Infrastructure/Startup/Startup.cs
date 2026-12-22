@@ -38,6 +38,7 @@ public static class Startup
         // Money-printing / settings RPCs (T-002): these write positive ledger entries or alter
         // operational settings and must never be reachable without s2s auth.
         "GrantStartBalance",
+        "GrantTelegramChannelBonus",
         "GrantFirstTopUpBonus",
         "SetPlatformSetting",
         // Subscription usage ingestion / watermark / справочник подписок.

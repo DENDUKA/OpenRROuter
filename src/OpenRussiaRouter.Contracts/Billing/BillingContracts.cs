@@ -43,6 +43,14 @@ public sealed record UsageEvent(
 
 public sealed record GrantStartBalanceResult(bool Granted, string? LedgerEntryId, string? ErrorCode);
 
+public sealed record GrantTelegramChannelBonusResult(bool Granted, string? LedgerEntryId, string? ErrorCode);
+
+public sealed record TelegramChannelBonusStatus(
+    bool HasBonus,
+    string? LedgerEntryId,
+    decimal AmountUsd,
+    DateTimeOffset? GrantedAtUtc);
+
 public sealed record PromotionSettings(
     bool StartBalanceEnabled,
     decimal StartBalanceAmountUsd,

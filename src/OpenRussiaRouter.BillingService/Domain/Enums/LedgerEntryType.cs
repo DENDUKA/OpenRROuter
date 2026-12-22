@@ -7,6 +7,7 @@ public enum LedgerEntryType
     Correction = 2,
     ExternalTopUp = 3,
     Promo1 = 4,
-    FirstTopUpBonus = 5
+    FirstTopUpBonus = 5,
+    TelegramChannelBonus = 6
 }
 

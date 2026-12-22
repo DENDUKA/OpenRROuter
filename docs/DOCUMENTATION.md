@@ -345,7 +345,7 @@ do nothing`), а доставкой в Billing занимается фоновы
 
 ### 4.2 AuthService — аккаунты и API-ключи
 
-**Назначение:** пользователи, сессии, жизненный цикл API-ключей, email-верификация, инвайты, Google OAuth. **gRPC (порт 5001)** + HTTP `/health`. Layered: Domain → Application → Infrastructure.
+**Назначение:** пользователи, сессии, жизненный цикл API-ключей, email-верификация, инвайты, внешний логин (Google/Yandex; Telegram — только для администраторов). **gRPC (порт 5001)** + HTTP `/health`. Layered: Domain → Application → Infrastructure.
 
 #### Структура
 
@@ -399,13 +399,17 @@ src/OpenRussiaRouter.AuthService/
 
 #### Репозиторий
 
-`IAuthRepository` имеет две реализации (PG + in-memory) — **новый метод добавлять в обе**. Транзакционные пары вынесены отдельно: `AddUserAndMarkInviteUsedAsync`, `AddUserWithEmailVerificationAsync`, `AddUserWithExternalLoginAsync`, `ActivateUserAndDeleteVerificationAsync`.
+`IAuthRepository` имеет две реализации (PG + in-memory) — **новый метод добавлять в обе**. Транзакционные пары вынесены отдельно: `AddUserAndMarkInviteUsedAsync`, `AddUserWithEmailVerificationAsync`, `AddUserWithExternalLoginAsync`, `ActivateUserAndDeleteVerificationAsync`. Для привязок внешних провайдеров есть `ListExternalLoginsByUserAsync`, `TryAddExternalLoginAsync` (`on conflict (provider, provider_sub) do nothing`) и `RemoveExternalLoginAsync` (только своя привязка).
 
 Для интеграции с нодами: `ListAllActiveApiKeysRawAsync` (raw-ключи для bulk-sync из ControlPlane), `ListActiveApiKeyHashesAsync`, `FindActiveApiKeyBySecretHashAsync`.
 
 #### Google OAuth
 
 Условно регистрируется: только если заданы `Google:ClientId` и `Google:ClientSecret`. Без гварда OAuth-хендлер падает с 500 на `/Login`. Создаёт/находит запись `ExternalLogin`.
+
+#### Telegram-вход (только администраторы)
+
+Telegram Login Widget на `/login` и привязка/отвязка в `/workspace/settings` работают только для администраторов. Вход идёт по уже существующей записи `auth.external_logins` с `provider = "telegram"` и не создаёт/не привязывает аккаунт автоматически; legacy `LoginOrRegisterWithExternalProvider(provider = "telegram")` всегда отклоняется `telegram_admin_only`. Новые RPC — `LoginWithLinkedExternalProvider`, `LinkExternalProvider`, `UnlinkExternalProvider`, `ListExternalProviders` (аддитивно к `auth.proto`); миграция не требуется. Политика admin-only проверяется в `ExternalLoginService`, а не только в UI. Подробности — в `src/OpenRussiaRouter.AuthService/CLAUDE.md`, `src/OpenRussiaRouter.WebApp/CLAUDE.md` и корневом `CLAUDE.md`.
 
 #### БД
 
@@ -716,6 +720,7 @@ src/OpenRussiaRouter.WebApp/
 - `AddSeqLogging("webapp")` + `AddOpenTelemetryMetrics` (`MapOpenTelemetryEndpoints`).
 - **Cookie-auth:** основная схема `Cookies` (LoginPath `/Login`, 30 дней, sliding) + вторая схема `External` (`.orr.ext`) для OAuth.
 - **Google-логин** регистрируется условно — только если заданы `Google:ClientId`/`Google:ClientSecret`. Без гварда OAuth-хендлер падает с 500 на `/Login`.
+- **Telegram-вход** — Telegram Login Widget включается только при заданных `Telegram:BotToken`/`Telegram:BotUsername`; при пустых ключах виджет скрыт, POST-обработчики отдают 404, CSP не расширяется. Вход и привязка — только для администраторов; проверка подписи и `auth_date` выполняется `TelegramLoginVerifier`.
 - **gRPC-клиенты** Auth(5001)/Billing(5002)/ControlPlane(5003)/Collector(5005) — каждый scoped-провайдер, keep-alive + `GrpcDeadlineInterceptor`.
 - **Именованные `HttpClient`:** `ApiGateway` (`ApiGatewayUrl`, 120с), `RouterNode` (HTTP/1.1 exact, 20с), `DirectNodeChat` (HTTP/1.1, 120с — для UI-теста прокси).
 - `AddEmailInfrastructure`.
@@ -723,7 +728,7 @@ src/OpenRussiaRouter.WebApp/
 #### Карта страниц
 
 **Гостевые / Auth:**
-- `/login`, `/logout`
+- `/login` (пароль, Google/Yandex OAuth, Telegram Login Widget — только администраторы), `/logout`
 - `/signup`, `/verify-email` — self-serve email+пароль → 6-значный код
 - `/forgot-password`, `/reset-password`
 - `/invite/{token}` — завершение инвайта
@@ -798,13 +803,14 @@ src/OpenRussiaRouter.WebApp/
 
 - **Только gRPC/HTTP-клиенты** — никакой прямой работы с БД.
 - **`RouterNodeApiProvider`** ходит на ноды `sk-or-*` ключом. Маппинг `RouterNodeTokens:{controlToken}` → `sk-or-*` задаётся в env. **Менять только через kustomize+git** — ArgoCD (`selfHeal`) откатит `kubectl set env`.
-- Google-логин не появится, пока не заданы оба `Google:*` секрета.
+- Google-логин не появится, пока не заданы оба `Google:*` секрета. Telegram-вход включается только при обоих `Telegram:BotToken`/`Telegram:BotUsername` и настроенном домене в BotFather; привязка и вход разрешены только администраторам.
 
 #### Конфигурация
 
 - `appsettings.json`, `appsettings.Development.json`, `appsettings.Production.json`
 - `Email__SmtpUsername` / `Email__SmtpPassword` — SMTP creds (Brevo в проде)
 - `Google:ClientId` / `Google:ClientSecret` — для Google OAuth
+- `Telegram:BotToken` / `Telegram:BotUsername` — Telegram Login Widget (только администраторы); оба обязательны, `BotUsername` без `@`, `BotToken` — секрет. В prod compose — env `Telegram__BotToken`/`Telegram__BotUsername` из `TELEGRAM_LOGIN_BOT_TOKEN`/`TELEGRAM_LOGIN_BOT_USERNAME`
 - `Payment:Rollypay:*` — настройки провайдера
 
 ---
@@ -919,7 +925,7 @@ src/OpenRussiaRouter.Contracts/
 
 | Сервис | Порт | Тип | Основные методы |
 |---|---|---|---|
-| `AuthService` | 5001 | gRPC | `ValidateApiKey`, `Login`, `RegisterUser`, `VerifyEmail`, `CreateApiKey`, `ListApiKeys`, `ListUsers`, `GetUser`, `UpdateUser`, `ChangePassword`, `LoginOrRegisterWithGoogle` |
+| `AuthService` | 5001 | gRPC | `ValidateApiKey`, `Login`, `RegisterUser`, `VerifyEmail`, `CreateApiKey`, `ListApiKeys`, `ListUsers`, `GetUser`, `UpdateUser`, `ChangePassword`, `LoginOrRegisterWithGoogle`, `LoginWithLinkedExternalProvider`, `LinkExternalProvider`, `UnlinkExternalProvider`, `ListExternalProviders` |
 | `BillingService` | 5002 | gRPC | `CheckBalanceAndModel`, `RecordUsage`, `ListPublicModels`, `GetBalance`, `CreateVirtualTopUp`, `UpsertModelPrice`, `ListUsage`, `ListBillingAnomalies`, `ListTags`, `CreatePayment`, `ConfirmPaymentByProvider`, `GetPlatformSetting`, `SetPlatformSetting` |
 | `RouterControlPlane` | 5003 | gRPC | `SelectRouterNode`, `ReleaseRouterNode`, `RegisterRouterNode`, `ListRouterNodes`, `GetRouterNodeDetails`, `PushUserIntegrationKey`, `SyncNodeIntegrationKeys`, `CheckNodeIntegrationKeysSync` |
 | `Collector` | 5005 | gRPC | `GetCapabilitiesSnapshot`, `ListNodeModelCatalog`, `GetNodeModels`, `GetProviderQuota`, `GetOpenRouterCatalog` |
@@ -972,7 +978,7 @@ src/OpenRussiaRouter.Contracts/
 | `auth.api_keys` | `id`, `user_id`, `name`, `prefix`, `secret_hash`, `raw_key`, `created_at_utc`, `last_used_at_utc`, `disabled_at_utc`, `deleted_at_utc` |
 | `auth.user_sessions` | сессии (cookie auth) |
 | `auth.email_verifications` | 6-значные коды (TTL 15 мин) |
-| `auth.external_logins` | Google OAuth linkage |
+| `auth.external_logins` | Привязки внешних провайдеров: Google/Yandex и Telegram (`provider`, `provider_sub` unique) |
 | `auth.password_resets` | коды сброса пароля |
 
 ### Schema: billing (BillingService)
@@ -1183,6 +1189,10 @@ dotnet test tests/OpenRussiaRouter.BillingService.Tests --no-build -nr:false -m:
   "Google": {
     "ClientId": "",
     "ClientSecret": ""
+  },
+  "Telegram": {
+    "BotToken": "",
+    "BotUsername": ""
   },
   "Payment": {
     "Provider": "Rollypay|Mock",
@@ -1460,6 +1470,8 @@ kubectl exec -n orr-dev deploy/control-plane -- wget -qO- `
 
 **Google OAuth:** опционально, через cookie-схему `External` (`.orr.ext`). Требует `Google:ClientId` + `Google:ClientSecret`.
 
+**Telegram-вход:** опционально, Telegram Login Widget на `/login`; только для администраторов и только по уже привязанному Telegram-аккаунту (`auth.external_logins`). Требует `Telegram:BotToken` + `Telegram:BotUsername` и домен в BotFather (`/setdomain`). Не использует cookie-схему `External`.
+
 ### Хранение секретов
 
 - **Пароли пользователей:** PBKDF2 (через `Pbkdf2PasswordHasher`).
@@ -1558,6 +1570,13 @@ kubectl get applications -n argocd
 1. Задать `Google:ClientId` + `Google:ClientSecret` в WebApp env.
 2. Прописать authorized redirect URIs в Google Console: `https://<host>/signin-google` (или соответствующий external callback path).
 3. Перезапустить WebApp.
+
+### Включение Telegram-входа (только администраторы)
+
+1. Выбрать бота в `@BotFather`. Существующий `@rawrtersupbot` (`rawrter-tg-bot`) технически подходит; отдельный бот нужен только для брендирования/изоляции токена.
+2. В `@BotFather` выполнить `/setdomain` для бота и указать `rawrter.com` (без `https://`), иначе виджет отвечает `Bot domain invalid`.
+3. Задать в WebApp `Telegram:BotToken` + `Telegram:BotUsername` (в prod compose — `TELEGRAM_LOGIN_BOT_TOKEN`/`TELEGRAM_LOGIN_BOT_USERNAME` в `/opt/orr/.env`, маппятся в `Telegram__BotToken`/`Telegram__BotUsername`; username без `@`). Оба значения обязательны.
+4. Перезапустить/выкатить WebApp (миграция БД не нужна). Администратор привязывает Telegram в `/workspace/settings`, после чего может входить через виджет на `/login`. Не-администраторам привязка и вход запрещены.
 
 ### Включение SMTP (Brevo)
 

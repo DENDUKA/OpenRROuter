@@ -789,6 +789,89 @@ public sealed class BillingApplicationServiceTests
         sub.CapacityNote.Should().Contain("не реализован");
     }
 
+    [Fact]
+    public async Task TelegramChannelBonus_GrantsOnceAndIsIndependentFromStartBalance()
+    {
+        var service = CreateService();
+        var now = new DateTimeOffset(2026, 12, 22, 10, 0, 0, TimeSpan.Zero);
+
+        var start = await service.GrantStartBalanceAsync("user-tg", 1.00m, now);
+        var first = await service.GrantTelegramChannelBonusAsync("user-tg", 0.40m, now);
+        var repeat = await service.GrantTelegramChannelBonusAsync("user-tg", 0.40m, now.AddMinutes(1));
+        var status = await service.GetTelegramChannelBonusStatusAsync("user-tg");
+
+        start.Granted.Should().BeTrue();
+        first.Granted.Should().BeTrue();
+        first.ErrorCode.Should().BeNull();
+        repeat.Granted.Should().BeFalse();
+        repeat.ErrorCode.Should().BeNull();
+        repeat.LedgerEntryId.Should().Be(first.LedgerEntryId);
+        status.HasBonus.Should().BeTrue();
+        status.LedgerEntryId.Should().Be(first.LedgerEntryId);
+        status.AmountUsd.Should().Be(0.40m);
+        status.GrantedAtUtc.Should().Be(now);
+        (await service.GetBalanceAsync("user-tg")).Amount.Should().Be(1.40m);
+
+        var topUps = await service.ListTopUpsAsync("user-tg");
+        topUps.Select(e => e.Type).Should().Contain(LedgerEntryType.Promo1);
+        topUps.Select(e => e.Type).Should().Contain(LedgerEntryType.TelegramChannelBonus);
+    }
+
+    [Theory]
+    [InlineData("0")]
+    [InlineData("-0.01")]
+    [InlineData("100.01")]
+    public async Task TelegramChannelBonus_InvalidAmount_IsRejectedWithoutLedgerEntry(string rawAmount)
+    {
+        var service = CreateService();
+        var amount = decimal.Parse(rawAmount, CultureInfo.InvariantCulture);
+
+        var result = await service.GrantTelegramChannelBonusAsync("user-tg", amount, DateTimeOffset.UtcNow);
+
+        result.Granted.Should().BeFalse();
+        result.ErrorCode.Should().Be("invalid_amount");
+        result.LedgerEntryId.Should().BeNull();
+        (await service.GetBalanceAsync("user-tg")).Amount.Should().Be(0m);
+        (await service.GetTelegramChannelBonusStatusAsync("user-tg")).HasBonus.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task TelegramChannelBonus_StatusBeforeGrant_IsEmpty()
+    {
+        var service = CreateService();
+
+        var status = await service.GetTelegramChannelBonusStatusAsync("user-without-bonus");
+
+        status.HasBonus.Should().BeFalse();
+        status.LedgerEntryId.Should().BeNull();
+        status.AmountUsd.Should().Be(0m);
+        status.GrantedAtUtc.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task TelegramChannelBonus_StatusReadIsSideEffectFree_AndEntryIsInAdminHistoryWithoutBecomingPaidTopUp()
+    {
+        var service = CreateService();
+        var now = new DateTimeOffset(2026, 12, 22, 10, 0, 0, TimeSpan.Zero);
+
+        var before = await service.GetTelegramChannelBonusStatusAsync("user-tg-admin");
+        var afterRead = await service.GetTelegramChannelBonusStatusAsync("user-tg-admin");
+
+        before.HasBonus.Should().BeFalse();
+        afterRead.HasBonus.Should().BeFalse();
+        (await service.GetBalanceAsync("user-tg-admin")).Amount.Should().Be(0m);
+        (await service.ListTopUpsAsync("user-tg-admin")).Should().BeEmpty();
+
+        var grant = await service.GrantTelegramChannelBonusAsync("user-tg-admin", 0.40m, now);
+        grant.Granted.Should().BeTrue();
+
+        var adminHistory = await service.ListAllTopUpsAsync(0, 50, userIds: ["user-tg-admin"]);
+        adminHistory.TotalCount.Should().Be(1);
+        adminHistory.Items.Should().ContainSingle(e =>
+            e.Type == LedgerEntryType.TelegramChannelBonus && e.Id == grant.LedgerEntryId);
+        (await service.HasUserHadPaidTopUpAsync("user-tg-admin")).Should().BeFalse();
+    }
+
     private static BillingApplicationService CreateService()
     {
         return new BillingApplicationService(

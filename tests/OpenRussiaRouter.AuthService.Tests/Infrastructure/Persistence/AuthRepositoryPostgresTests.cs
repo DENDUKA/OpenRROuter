@@ -288,6 +288,43 @@ public sealed class AuthRepositoryPostgresTests
         (await repository.GetPasswordResetAsync(user.Id)).Should().BeNull();
     }
 
+    [Fact]
+    [Trait("Category", "PostgreSQL")]
+    public async Task ExternalLogins_TryAddListRemove_HandlesUniqueProviderSubConflict()
+    {
+        await using var database = await PostgresTestDatabase.StartAsync();
+        if (database is null)
+        {
+            return;
+        }
+
+        var connectionString = database.ConnectionString;
+        database.ApplyAuthMigration();
+        database.TruncateAuth();
+        var repository = new AuthRepository(new AuthDbConnectionFactory(connectionString));
+        var now = DateTimeOffset.UtcNow;
+        var admin1 = new UserAccount("tg-admin-1", "tg-admin-1@example.com", UserRole.Admin, null, now);
+        var admin2 = new UserAccount("tg-admin-2", "tg-admin-2@example.com", UserRole.Admin, null, now.AddMinutes(1));
+        await AddUserAsync(repository, admin1);
+        await AddUserAsync(repository, admin2);
+
+        var login = new ExternalLogin("ext-login-1", admin1.Id, "telegram", "555000111", now);
+        var duplicate = new ExternalLogin("ext-login-2", admin2.Id, "telegram", "555000111", now.AddMinutes(1));
+
+        (await repository.TryAddExternalLoginAsync(login)).Should().BeTrue();
+        (await repository.TryAddExternalLoginAsync(duplicate)).Should().BeFalse();
+
+        var admin1Links = await repository.ListExternalLoginsByUserAsync(admin1.Id);
+        admin1Links.Should().ContainSingle(l =>
+            l.Provider == "telegram" && l.ProviderSub == "555000111" && l.UserId == admin1.Id);
+        (await repository.ListExternalLoginsByUserAsync(admin2.Id)).Should().BeEmpty();
+        (await repository.GetExternalLoginAsync("telegram", "555000111"))!.UserId.Should().Be(admin1.Id);
+
+        (await repository.RemoveExternalLoginAsync(admin2.Id, "telegram", "555000111")).Should().BeFalse();
+        (await repository.RemoveExternalLoginAsync(admin1.Id, "telegram", "555000111")).Should().BeTrue();
+        (await repository.GetExternalLoginAsync("telegram", "555000111")).Should().BeNull();
+    }
+
     private static async Task AddUserAsync(AuthRepository repository, UserAccount user)
     {
         var invite = new Invite(

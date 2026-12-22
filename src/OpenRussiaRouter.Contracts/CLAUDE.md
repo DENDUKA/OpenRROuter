@@ -43,7 +43,7 @@
 Один сервис, ~25 RPC, группы:
 - **валидация ключа** — `ValidateApiKey` (горячий путь ApiGateway, возвращает `user_id`/`api_key_id`/`role`);
 - **сессии и пароли** — `Login`, `RegisterUser`, `VerifyEmail`, `ResendVerification`, `ChangePassword`, `RequestPasswordReset`, `ResetPassword`. `VerifyEmail` и внешние логины возвращают тот же `LoginResponse`;
-- **внешний логин** — `LoginOrRegisterWithGoogle` (legacy-специфичный) и общий `LoginOrRegisterWithExternalProvider` (`provider` + `provider_sub`);
+- **внешний логин** — `LoginOrRegisterWithGoogle` (legacy-специфичный), общий `LoginOrRegisterWithExternalProvider` (`provider` + `provider_sub`) и аддитивные RPC привязок `LoginWithLinkedExternalProvider`, `LinkExternalProvider`, `UnlinkExternalProvider`, `ListExternalProviders` (+ сообщения `*Request`/`*Response` и `ExternalProviderInfo`). `LoginWithLinkedExternalProviderResponse` содержит `email` и `is_new_user` (всегда `false`: вход только по существующей привязке, без создания аккаунта). `LinkExternalProvider`/`UnlinkExternalProvider` возвращают `succeeded` + `error_code`, `ListExternalProviders` — `repeated ExternalProviderInfo` с `created_at_unix_time_seconds`. Политика Telegram admin-only (`telegram_admin_only`) реализована в AuthService, а не в proto. Расширение additive: существующие RPC, сообщения и номера полей не менялись.
 - **инвайты** — `CreateInvite` / `CompleteInvite`;
 - **API-ключи пользователя** — `CreateApiKey`, `Rename/Enable/Disable/DeleteApiKey`, `ListApiKeys`;
 - **служебные выгрузки ключей для нод/синка** — `ListActiveApiKeyHashes`, `GetFirstActiveApiKeyRaw`, `ListAllActiveApiKeysRaw`, `ListAllNonDeletedApiKeysRaw` (последний использует ControlPlane при синке ключей на ноды);
@@ -101,7 +101,7 @@
 - Ручные справочные цены OpenRouter (`openrouter_*_price_per_1m_usd`) передаются строками в
   `PublicModel`, `UpsertModelPriceRequest` и `ModelDetail`; пустая строка означает `null`, а `"0"` —
   заполненную нулевую цену. Поля additive и не заменяют реальные `*_price_per_1m_usd` платформы.
-- **Время**: в `auth.proto` — `int64 *_unix_time_seconds`; в billing/control-plane/content/collector — **строки ISO-8601 round-trip (`"O"`, InvariantCulture)**, `*_at_utc`. Внутри одного файла формат не смешивать.
+- **Время**: в `auth.proto` — `int64 *_unix_time_seconds` (в т.ч. `ExternalProviderInfo.created_at_unix_time_seconds`); в billing/control-plane/content/collector — **строки ISO-8601 round-trip (`"O"`, InvariantCulture)**, `*_at_utc`. Внутри одного файла формат не смешивать.
 - **Ошибки — в теле ответа**, а не gRPC status: пара `bool <succeeded|allowed|found|is_created|…>` + `string error_code` (пустая строка = нет ошибки). Structured gRPC error details в проекте нет (PLATFORM-002).
 - **Отсутствие значения = пустая строка / 0** почти везде; `optional` используется только в `auth.proto` (`UserInfo.display_name`, `display_currency`, `UpdateUserRequest.*`), где нужно различать «не задано» и «очистить».
 - **Курсорная пагинация** в billing-листингах: `next_cursor` — склейка `"{createdAtUtc:O}|{id}"`, парсится на стороне сервиса.

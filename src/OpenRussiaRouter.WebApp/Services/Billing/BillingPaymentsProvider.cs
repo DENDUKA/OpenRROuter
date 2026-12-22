@@ -117,6 +117,39 @@ internal sealed class BillingPaymentsProvider(BillingGrpc.BillingServiceClient c
             string.IsNullOrEmpty(response.ErrorCode) ? null : response.ErrorCode);
     }
 
+    public async Task<OpenRussiaRouter.Contracts.Billing.GrantTelegramChannelBonusResult> GrantTelegramChannelBonusAsync(
+        string userId, decimal amountUsd, CancellationToken cancellationToken = default)
+    {
+        var response = await client.GrantTelegramChannelBonusAsync(
+            new OpenRussiaRouter.Contracts.Grpc.Billing.V1.GrantTelegramChannelBonusRequest
+            {
+                UserId = userId,
+                AmountUsd = amountUsd.ToString(CultureInfo.InvariantCulture)
+            },
+            cancellationToken: cancellationToken);
+        return new OpenRussiaRouter.Contracts.Billing.GrantTelegramChannelBonusResult(
+            response.Granted,
+            string.IsNullOrEmpty(response.LedgerEntryId) ? null : response.LedgerEntryId,
+            string.IsNullOrEmpty(response.ErrorCode) ? null : response.ErrorCode);
+    }
+
+    public async Task<TelegramChannelBonusStatusInfo> GetTelegramChannelBonusStatusAsync(
+        string userId, CancellationToken cancellationToken = default)
+    {
+        var response = await client.GetTelegramChannelBonusStatusAsync(
+            new OpenRussiaRouter.Contracts.Grpc.Billing.V1.GetTelegramChannelBonusStatusRequest { UserId = userId },
+            cancellationToken: cancellationToken);
+        var amount = decimal.TryParse(response.AmountUsd, NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed)
+            ? parsed
+            : 0m;
+        DateTimeOffset? grantedAt = !string.IsNullOrWhiteSpace(response.GrantedAtUtc) &&
+            DateTimeOffset.TryParse(response.GrantedAtUtc, CultureInfo.InvariantCulture,
+                DateTimeStyles.RoundtripKind, out var parsedAt)
+            ? parsedAt
+            : null;
+        return new TelegramChannelBonusStatusInfo(response.HasBonus, amount, grantedAt);
+    }
+
     public async Task<ApiKeyLimitSettingsInfo> GetApiKeyLimitSettingsAsync(
         string userId,
         string apiKeyId,

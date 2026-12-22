@@ -101,4 +101,58 @@
   <data name="Settings_InvalidLanguage" xml:space="preserve">
     <value>Unsupported language.</value>
   </data>
+  <data name="Settings_TelegramHeader" xml:space="preserve">
+    <value>Telegram</value>
+  </data>
+  <data name="Settings_TelegramNotLinked" xml:space="preserve">
+    <value>Link a Telegram account to sign in through Telegram. Available to administrators only.</value>
+  </data>
+  <data name="Settings_TelegramLinkedLabel" xml:space="preserve">
+    <value>Linked Telegram</value>
+  </data>
+  <data name="Settings_TelegramAccount" xml:space="preserve">
+    <value>Telegram ID: {0}</value>
+  </data>
+  <data name="Settings_TelegramUnlink" xml:space="preserve">
+    <value>Unlink Telegram</value>
+  </data>
+  <data name="Settings_TelegramChannelBonusHeader" xml:space="preserve">
+    <value>Telegram channel bonus</value>
+  </data>
+  <data name="Settings_TelegramChannelBonusAmount" xml:space="preserve">
+    <value>Bonus</value>
+  </data>
+  <data name="Settings_TelegramChannelBonusAmountValue" xml:space="preserve">
+    <value>${0} to your balance</value>
+  </data>
+  <data name="Settings_TelegramChannelTelegramStatus" xml:space="preserve">
+    <value>Telegram</value>
+  </data>
+  <data name="Settings_TelegramChannelTelegramNotLinked" xml:space="preserve">
+    <value>not linked</value>
+  </data>
+  <data name="Settings_TelegramChannelTelegramLinked" xml:space="preserve">
+    <value>linked (ID: {0})</value>
+  </data>
+  <data name="Settings_TelegramChannelLink" xml:space="preserve">
+    <value>Go to channel</value>
+  </data>
+  <data name="Settings_TelegramChannelLinkPrompt" xml:space="preserve">
+    <value>Link Telegram and subscribe to the channel — the bonus is credited automatically after the subscription is verified.</value>
+  </data>
+  <data name="Settings_TelegramChannelLinkedPrompt" xml:space="preserve">
+    <value>Subscribe to the channel and click Check subscription — the bonus will be credited automatically.</value>
+  </data>
+  <data name="Settings_TelegramChannelGrantedStatus" xml:space="preserve">
+    <value>Bonus credited</value>
+  </data>
+  <data name="Settings_TelegramChannelCheckButton" xml:space="preserve">
+    <value>Check subscription</value>
+  </data>
+  <data name="Settings_TelegramChannelTelegramUnavailable" xml:space="preserve">
+    <value>Telegram linking is temporarily unavailable.</value>
+  </data>
+  <data name="Settings_TelegramChannelCheckUnavailable" xml:space="preserve">
+    <value>Subscription check is temporarily unavailable.</value>
+  </data>
 </root>

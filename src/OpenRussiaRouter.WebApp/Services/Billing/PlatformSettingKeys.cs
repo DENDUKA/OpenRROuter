@@ -17,4 +17,19 @@ public static class PlatformSettingKeys
 
     /// <summary>Percentage bonus for the first top-up promotion.</summary>
     public const string PromotionsFirstTopUpPercent = "promotions.first_top_up.percent";
+
+    /// <summary>Whether the Telegram channel subscription bonus is enabled.</summary>
+    public const string PromotionsTelegramChannelEnabled = "promotions.telegram_channel.enabled";
+
+    /// <summary>Amount in USD for the Telegram channel subscription bonus.</summary>
+    public const string PromotionsTelegramChannelAmountUsd = "promotions.telegram_channel.amount_usd";
+
+    /// <summary>Public t.me/telegram.me link to the Telegram channel.</summary>
+    public const string PromotionsTelegramChannelUrl = "promotions.telegram_channel.url";
+
+    /// <summary>Telegram channel chat id (@username or numeric id) checked by the bot.</summary>
+    public const string PromotionsTelegramChannelChatId = "promotions.telegram_channel.chat_id";
+
+    /// <summary>Whether the Telegram channel bonus block is shown to administrators only.</summary>
+    public const string PromotionsTelegramChannelAdminOnly = "promotions.telegram_channel.admin_only";
 }

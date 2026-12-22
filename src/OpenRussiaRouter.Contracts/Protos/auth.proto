@@ -23,6 +23,10 @@ service AuthService {
   rpc GetFirstActiveApiKeyRaw (GetFirstActiveApiKeyRawRequest) returns (GetFirstActiveApiKeyRawResponse);
   rpc LoginOrRegisterWithGoogle (LoginWithGoogleRequest) returns (LoginResponse);
   rpc LoginOrRegisterWithExternalProvider (LoginWithExternalProviderRequest) returns (LoginResponse);
+  rpc LoginWithLinkedExternalProvider (LoginWithLinkedExternalProviderRequest) returns (LoginWithLinkedExternalProviderResponse);
+  rpc LinkExternalProvider (LinkExternalProviderRequest) returns (LinkExternalProviderResponse);
+  rpc UnlinkExternalProvider (UnlinkExternalProviderRequest) returns (UnlinkExternalProviderResponse);
+  rpc ListExternalProviders (ListExternalProvidersRequest) returns (ListExternalProvidersResponse);
   rpc ListAllActiveApiKeysRaw (ListAllActiveApiKeysRawRequest) returns (ListAllActiveApiKeysRawResponse);
   rpc ListAllNonDeletedApiKeysRaw (ListAllNonDeletedApiKeysRawRequest) returns (ListAllNonDeletedApiKeysRawResponse);
   rpc GetUser (GetUserRequest) returns (GetUserResponse);
@@ -251,6 +255,61 @@ message LoginWithExternalProviderRequest {
   string provider      = 1;
   string provider_sub  = 2;
   string email         = 3;
+}
+
+// Linked-provider login: resolves only an already linked external account and never
+// creates or links users by email. The response returns the account email so the caller
+// can populate its own session cookie.
+message LoginWithLinkedExternalProviderRequest {
+  string provider      = 1;
+  string provider_sub  = 2;
+}
+
+message LoginWithLinkedExternalProviderResponse {
+  bool succeeded = 1;
+  string session_token = 2;
+  string user_id = 3;
+  string role = 4;
+  string error_code = 5;
+  string email = 6;
+  // Always false: this RPC never creates an account.
+  bool is_new_user = 7;
+}
+
+message LinkExternalProviderRequest {
+  string user_id = 1;
+  string provider = 2;
+  string provider_sub = 3;
+}
+
+message LinkExternalProviderResponse {
+  bool succeeded = 1;
+  string error_code = 2;
+}
+
+message UnlinkExternalProviderRequest {
+  string user_id = 1;
+  string provider = 2;
+  string provider_sub = 3;
+}
+
+message UnlinkExternalProviderResponse {
+  bool succeeded = 1;
+  string error_code = 2;
+}
+
+message ExternalProviderInfo {
+  string provider = 1;
+  string provider_sub = 2;
+  int64 created_at_unix_time_seconds = 3;
+}
+
+message ListExternalProvidersRequest {
+  string user_id = 1;
+}
+
+message ListExternalProvidersResponse {
+  repeated ExternalProviderInfo providers = 1;
 }
 
 message ListAllActiveApiKeysRawRequest {}

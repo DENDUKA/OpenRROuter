@@ -152,6 +152,33 @@ public sealed class TelegramChannelBonusWebTests(WebAppFactory factory) : IClass
     }
 
     [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task Home_UserWhoAlreadyReceivedChannelBonus_HidesQuickstartTelegramInvite(
+        bool hasBonus,
+        bool inviteVisible)
+    {
+        using var configuredFactory = CreateFactory(
+            factory, "User", "Active",
+            enabled: true, adminOnly: false, hasBonus: hasBonus, linked: hasBonus);
+        using var client = configuredFactory.CreateClient();
+        using var response = await client.GetAsync("/ru");
+        var body = await response.Content.ReadAsStringAsync();
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        if (inviteVisible)
+        {
+            body.Should().Contain("class=\"quickstart-telegram\"");
+            body.Should().Contain("class=\"quickstart-telegram-icon\"");
+        }
+        else
+        {
+            body.Should().NotContain("class=\"quickstart-telegram\"");
+            body.Should().NotContain("class=\"quickstart-telegram-icon\"");
+        }
+    }
+
+    [Theory]
     [InlineData("User", "PendingVerification", false)]
     [InlineData("User", "Disabled", false)]
     [InlineData("User", "Active", true)]

@@ -34,6 +34,8 @@ public class IndexModel : PageModelBase
 
     /// <summary>True only when the Telegram channel bonus is enabled, fully configured and public.</summary>
     public bool TelegramChannelBonusInviteActive { get; private set; }
+    /// <summary>True when the signed-in user has already received the one-time Telegram channel bonus.</summary>
+    public bool TelegramChannelBonusGranted { get; private set; }
     public decimal TelegramChannelBonusAmountUsd { get; private set; } = TelegramChannelBonusSettings.DefaultAmountUsd;
     public string TelegramChannelBonusAmountDisplay =>
         TelegramChannelBonusAmountUsd.ToString("0.00", CultureInfo.InvariantCulture);
@@ -135,6 +137,9 @@ public class IndexModel : PageModelBase
             var balanceTask = _billingProvider.GetBalanceAsync(user.UserId);
             var keysTask = _authProvider.ListApiKeysAsync(user.UserId);
             var hasPaidTopUpTask = _billingProvider.HasUserHadPaidTopUpAsync(user.UserId, ct);
+            var telegramBonusStatusTask = TelegramChannelBonusInviteActive
+                ? _billingProvider.GetTelegramChannelBonusStatusAsync(user.UserId, ct)
+                : null;
 
             try
             {
@@ -164,6 +169,18 @@ public class IndexModel : PageModelBase
             catch (Exception ex)
             {
                 _logger.LogWarning(ex, "Failed to check paid top-up status for user {UserId} on landing page", user.UserId);
+            }
+
+            if (telegramBonusStatusTask != null)
+            {
+                try
+                {
+                    TelegramChannelBonusGranted = (await telegramBonusStatusTask).HasBonus;
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(ex, "Failed to check Telegram channel bonus for user {UserId} on landing page", user.UserId);
+                }
             }
         }
     }

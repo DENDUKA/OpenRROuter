@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Security.Claims;
 using FluentAssertions;
 using Grpc.Core;
 using Microsoft.AspNetCore.Http;
@@ -116,11 +117,57 @@ public sealed class IndexPageTests
         page.TelegramChannelBonusInviteActive.Should().BeFalse();
     }
 
-    private static IndexModel CreatePage(FakeBillingClient client)
+    [Fact]
+    public async Task OnGetAsync_UserWhoAlreadyReceivedTelegramChannelBonus_SuppressesInviteAsync()
+    {
+        var client = new FakeBillingClient([])
+        {
+            TelegramChannelBonusGranted = true
+        };
+        client.Settings["promotions.telegram_channel.enabled"] = "True";
+        client.Settings["promotions.telegram_channel.amount_usd"] = "0.40";
+        client.Settings["promotions.telegram_channel.url"] = "https://t.me/rawrter";
+        client.Settings["promotions.telegram_channel.chat_id"] = "@rawrter";
+        client.Settings["promotions.telegram_channel.admin_only"] = "False";
+        var page = CreatePage(client, "user-1");
+
+        await page.OnGetAsync();
+
+        page.TelegramChannelBonusInviteActive.Should().BeTrue();
+        page.TelegramChannelBonusGranted.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task OnGetAsync_UserWithoutTelegramChannelBonus_KeepsInviteAsync()
+    {
+        var client = new FakeBillingClient([]);
+        client.Settings["promotions.telegram_channel.enabled"] = "True";
+        client.Settings["promotions.telegram_channel.amount_usd"] = "0.40";
+        client.Settings["promotions.telegram_channel.url"] = "https://t.me/rawrter";
+        client.Settings["promotions.telegram_channel.chat_id"] = "@rawrter";
+        client.Settings["promotions.telegram_channel.admin_only"] = "False";
+        var page = CreatePage(client, "user-1");
+
+        await page.OnGetAsync();
+
+        page.TelegramChannelBonusInviteActive.Should().BeTrue();
+        page.TelegramChannelBonusGranted.Should().BeFalse();
+    }
+
+    private static IndexModel CreatePage(FakeBillingClient client, string? userId = null)
     {
         var httpContext = new DefaultHttpContext();
         httpContext.Request.Scheme = "https";
         httpContext.Request.Host = new HostString("test.local");
+        if (userId != null)
+        {
+            httpContext.User = new ClaimsPrincipal(new ClaimsIdentity(
+                [
+                    new Claim(ClaimTypes.NameIdentifier, userId),
+                    new Claim(ClaimTypes.Email, "user@example.com"),
+                    new Claim(ClaimTypes.Role, "User")
+                ], "Test"));
+        }
 
         var actionContext = new ActionContext(
             httpContext,
@@ -176,6 +223,21 @@ public sealed class IndexPageTests
         bool failModelsRequest = false) : BillingGrpc.BillingServiceClient
     {
         public Dictionary<string, string> Settings { get; } = new(StringComparer.Ordinal);
+        public bool TelegramChannelBonusGranted { get; init; }
+
+        public override AsyncUnaryCall<BillingProto.GetTelegramChannelBonusStatusResponse> GetTelegramChannelBonusStatusAsync(
+            BillingProto.GetTelegramChannelBonusStatusRequest request,
+            Metadata? headers = null,
+            DateTime? deadline = null,
+            CancellationToken cancellationToken = default) =>
+            UnaryCall(Task.FromResult(new BillingProto.GetTelegramChannelBonusStatusResponse
+            {
+                HasBonus = TelegramChannelBonusGranted,
+                AmountUsd = TelegramChannelBonusGranted ? "0.40" : string.Empty,
+                GrantedAtUtc = TelegramChannelBonusGranted
+                    ? DateTimeOffset.UtcNow.ToString("O")
+                    : string.Empty
+            }));
 
         public override AsyncUnaryCall<BillingProto.ListPublicModelsResponse> ListPublicModelsAsync(
             BillingProto.ListPublicModelsRequest request,

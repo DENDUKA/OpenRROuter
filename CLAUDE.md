@@ -186,7 +186,7 @@ OpenAI-совместимый LLM-шлюз с $-биллингом: .NET 8 ми�
 | Проект в `src/` | Роль | Порт |
 |---|---|---|
 | `OpenRussiaRouter.ApiGateway` | Публичный HTTP-вход, OpenAI-совместимый API. Владеет схемой `gateway` (usage-outbox), миграции катает на старте | HTTP (в контейнере 8080) |
-| `OpenRussiaRouter.AuthService` | Пользователи, сессии, API-ключи, email-верификация, инвайты, внешний логин (Google/Yandex; Telegram — только для администраторов) | gRPC 5001 |
+| `OpenRussiaRouter.AuthService` | Пользователи, сессии, API-ключи, email-верификация, инвайты, внешний логин (Google/Yandex; Telegram-вход — только для администраторов, привязка/отвязка Telegram — любому `Active`-аккаунту) | gRPC 5001 |
 | `OpenRussiaRouter.BillingService` | Балансовый леджер, каталог моделей/цен, usage, платежи и FX, spend-лимиты, аномалии, теги | gRPC 5002 |
 | `OpenRussiaRouter.ControlPlane` | Реестр нод 9Router, health, лизинг, capability-routing, синк ключей | gRPC 5003 |
 | `OpenRussiaRouter.ContentService` | Каталог сторонних инструментов (Tools) для подключения к API; markdown-описания, картинки, s2s-защита админских RPC | gRPC 5007 |
@@ -381,7 +381,65 @@ Telegram Login Widget встроен в `/login` (вход) и `/workspace/setti
    в `webapp`; выкатить обычным `update-prod.sh` (он пересобирает все .NET-сервисы; отдельной
    миграции БД нет).
 5. Войти администратором, в `/workspace/settings` привязать свой Telegram, затем выйти и войти
-   через виджет на `/login`. Не-администратору привязка и вход запрещены.
+   через виджет на `/login`. Вход по Telegram для не-администраторов запрещён; привязка/отвязка
+   Telegram в AuthService разрешена любому `Active`-аккаунту (нужна для бонуса за канал), но
+   панель Telegram-входа в `/workspace/settings` по-прежнему показывается только администратору.
+
+### Бонус за Telegram-канал
+
+Отдельный промо-бонус (`LedgerEntryType.TelegramChannelBonus`, ключ идемпотентности
+`telegram_channel_bonus:{userId}`) не заменяет стартовый бонус после подтверждения email
+(`Promo1`) и бонус первого пополнения. Он начисляется один раз в USD, если пользователь привязал
+Telegram и состоит в настроенном канале; леджер пишется с `IsUserPayment=false`, поэтому бонус не
+считается платным пополнением и не влияет на `HasUserHadPaidTopUp`/бонус первого пополнения.
+Отдельной SQL-миграции не требуется: используется существующая таблица `billing.ledger_entries`
+и её unique-индекс по `idempotency_key`.
+
+- **Настройки (Admin → `/admin` → Promotions):** ключи `billing.platform_settings`
+  `promotions.telegram_channel.enabled` (дефолт `false`), `amount_usd` (дефолт `0.40`, допустимо
+  `0.01..100`), `url` (`t.me`/`telegram.me`, нормализуется в `https`, query/fragment
+  отбрасываются), `chat_id` (`@username` 5..32 или числовой Telegram id) и `admin_only`
+  (дефолт `true`). При невалидных значениях сохранение не выполняется. Старые ключи
+  `promotions.start_balance.*`/`promotions.first_top_up.*` не меняются.
+- **Видимость и доступ:** карточка «Telegram-канал» в `/workspace/settings` скрыта, пока бонус
+  выключен, не заданы URL и chat id или пользователь не `Active`; при `admin_only=true` её видит
+  только Admin, при `false` — любой `Active`-пользователь. POST-обработчики
+  `LinkChannelTelegram`/`CheckTelegramChannel` возвращают 404 для выключенного/недостроенного
+  бонуса и 403 для неподходящего пользователя; проверка выполняется на сервере. Привязка
+  виджетом дополнительно требует настроенного Telegram-входа (`Telegram:BotToken` и
+  `Telegram:BotUsername`), иначе `LinkChannelTelegram` отдаёт 404; для уже привязанного Telegram
+  работает `CheckTelegramChannel`.
+- **Поток начисления:** пользователь привязывает Telegram виджетом (подпись проверяет
+  `TelegramLoginVerifier`, привязка идёт в `AuthService.LinkExternalProviderAsync` и разрешена
+  `Active`-аккаунту), после чего WebApp сразу проверяет членство в канале через `tg_bot`
+  (`POST /v1/telegram/channel-member`, Bearer существующего `Support:Bot:AuthToken`) и при
+  подтверждённом членстве вызывает `BillingService.GrantTelegramChannelBonus` с s2s-caller
+  `webappadmin`. Для уже привязанного Telegram доступна только кнопка «Проверить подписку»;
+  повторное начисление невозможно (возвращается существующая запись). Telegram-вход на `/login`
+  при этом остаётся только для администраторов.
+- **tg_bot и отдельный бот-проверяющий:** нужен отдельный бот, его токен задаётся необязательной
+  переменной `TELEGRAM_CHANNEL_BOT_TOKEN` в `/opt/rawrter-tg-bot/.env`, а не в env WebApp.
+  `@rawrtersupbot` (`TELEGRAM_BOT_TOKEN`, основной бот с меню и уведомлениями) для
+  `getChatMember` не используется. WebApp новых env-ключей не получает: клиент проверки членства
+  ходит на origin существующего `Support:Bot:Endpoint` с `Support:Bot:AuthToken` (в prod compose
+  они уже заданы).
+
+**Шаги владельца.** Канал и отдельный бот ещё не созданы; по умолчанию бонус выключен, а блок в
+кабинете скрыт.
+
+1. Создать Telegram-канал.
+2. Создать отдельного бота в `@BotFather`; это не `@rawrtersupbot` и не бот Telegram-входа.
+3. Добавить бота-проверяющего администратором канала — иначе `getChatMember` не отдаст статус
+   участника.
+4. Записать токен бота в `TELEGRAM_CHANNEL_BOT_TOKEN` в `/opt/rawrter-tg-bot/.env` (вне git;
+   основной `TELEGRAM_BOT_TOKEN`, прокси Bot API и прочие настройки бота не меняются) и
+   пересоздать контейнер бота, чтобы переменная применилась.
+5. В `/admin` → Promotions заполнить Telegram Channel Bonus (включить, URL канала, `@username`
+   или числовой chat id, сумма, при необходимости снять `admin_only`) и сохранить.
+6. Проверить в `/workspace/settings` от имени подходящего пользователя: привязка Telegram,
+   проверка подписки и однократное начисление. Подробности контракта — в
+   [BillingService/CLAUDE.md](src/OpenRussiaRouter.BillingService/CLAUDE.md),
+   [WebApp/CLAUDE.md](src/OpenRussiaRouter.WebApp/CLAUDE.md) и [tg_bot/README.md](tg_bot/README.md).
 
 ## Платежи и пополнение баланса
 
@@ -534,6 +592,15 @@ inline-кнопки нод, а по выбранной ноде — сводку
 `/internal/bot/nodes` и `/internal/bot/nodes/{nodeId}/provider-quotas`. В сводке для `antigravity` показываются только summary-квоты `gemini_weekly` и `gemini_session` (при отсутствии обеих — все квоты), остальные провайдеры выводятся полностью. Ошибки WebApp и Telegram деградируют
 до понятного сообщения и backoff, не роняя процесс. Топиков и ответов клиентам нет. Отдельную БД не создавать;
 будущий доступ к существующей БД — только чтение, текущая очередь остаётся in-memory.
+
+Для бонуса за Telegram-канал у бота есть необязательный `TELEGRAM_CHANNEL_BOT_TOKEN` (отдельный
+бот-проверяющий; пусто — проверка выключена, остальной бот работает) и сервисный маршрут
+`POST /v1/telegram/channel-member` (Bearer `INBOUND_AUTH_TOKEN`, строгий JSON
+`{chatId,userId}`, ответ `{isMember,status}`, коды 200/400/401/502/503). Это не команда меню:
+единственная команда `quotas`, long polling, уведомления и `/healthz` не изменились; токен
+основного бота для `getChatMember` не используется, тело ответа Telegram и токены не логируются.
+Канал и отдельный бот ещё не созданы, бонус по умолчанию выключен — шаги владельца выше в
+разделе «Бонус за Telegram-канал».
 
 Workflow `tg-bot.yml` проверяет/публикует образ, но не деплоит. Обновлённый `update-prod.sh`
 после health-gate основных сервисов вызывает `update-tg-bot.sh`, который собирает бот из

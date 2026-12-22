@@ -85,7 +85,7 @@ ASP.NET Core **Razor Pages** (не Blazor) — публичный сайт, ка
 | `Api/` | Minimal-API эндпоинты: [`PaymentWebhookEndpoint`](Api/PaymentWebhookEndpoint.cs), [`AlertWebhookEndpoint`](Api/AlertWebhookEndpoint.cs), [`BotNodesEndpoint`](Api/BotNodesEndpoint.cs) (список нод и квоты провайдеров для Telegram-бота), `BotDailySummaryEndpoint`, общий гейт [`BotEndpointAuth`](Api/BotEndpointAuth.cs), `SitemapEndpoint` |
 | `Controllers/` | MVC-контроллеры для того, что нужно с любой страницы или отдаёт бинарь: `PreferencesController`, `PublicProviderLogoController`, `PublicToolLogoController`, `PublicToolImageController`, `Admin/ProviderLogoController`, `Admin/GatewayTestController` |
 | `Services/Auth` | `AuthProvider` (gRPC→Auth) + DTO, `AuthException`; `TelegramLoginVerifier` (проверка Telegram Login Widget), `TelegramAuthOptions`, `TelegramLoginInput`, `LinkedExternalProviderInfo` |
-| `Services/Billing` | `BillingProvider` (gRPC→Billing) + DTO (balance, usage, models, providers, anomalies, tags, payments, лимиты ключей), `PlatformSettingKeys`, `BillingException` |
+| `Services/Billing` | `BillingProvider` (gRPC→Billing) + DTO (balance, usage, models, providers, anomalies, tags, payments, лимиты ключей), `PlatformSettingKeys`, `TelegramChannelBonusStatusInfo`, `BillingException`; `Services/Promotions/TelegramChannelBonusSettings` — модель и валидация настроек бонуса за Telegram-канал |
 | `Services/Catalog` | [`ModelDetailRoute`](Services/Catalog/ModelDetailRoute.cs) — единственный источник истины URL-контракта `/models/{provider}/{slug}` (построение ссылок, канонизация, матчинг старых форм) |
 | `Services/Content` | `ContentProvider` (gRPC→Content) — каталог Tools, логотипы/картинки, `ContentException` |
 | `Services/ControlPlane` | `ControlPlaneProvider` (gRPC) + `RouterNodeApiProvider` (прямой HTTP к admin API нод и `/v1/chat/completions`) |
@@ -98,7 +98,7 @@ ASP.NET Core **Razor Pages** (не Blazor) — публичный сайт, ка
 | `Services/State` | `UserSession`, `ClaimsExtensions` (`GetUserId`, `GetSessionToken`); рядом `Services/ApiBaseUrlResolver.cs`, `Services/SiteBaseUrlResolver.cs`, `Services/ColorContrast.cs` |
 | `Email/` | Очередь + воркер + два транспорта (SMTP/Brevo API), шаблоны, рассылки |
 | `Resources/` | `.ru.resx`/`.en.resx`: `SharedResource` + per-page ресурсы, путь зеркалит путь страницы (`Resources/Pages/Workspace/Credits.*.resx`) |
-| `Support/` | `SupportSettings` (секция `Support`) + канал Telegram-бота (BOT-001): `SupportBotSettings`, `SupportBotEvent`/`SupportBotEventQueue`, `SupportBotNotifier`, `SupportBotEventWorker` |
+| `Support/` | `SupportSettings` (секция `Support`) + канал Telegram-бота (BOT-001): `SupportBotSettings`, `SupportBotEvent`/`SupportBotEventQueue`, `SupportBotNotifier`, `SupportBotEventWorker`; `TelegramChannelMembershipClient` — HTTP-клиент проверки членства в Telegram-канале через `tg_bot` (`POST /v1/telegram/channel-member`) |
 | `wwwroot/` | `app.css` + его минифицированная копия `app.min.css` (layout подключает только вторую — править согласованно), локальный `bootstrap/`, `favicon.png`, `icons/`, `js/tool-editor.js`, `js/stats-heatmap.js`, `robots.txt`, `og-image.png` (OG-баннер 1200×630). Своего фронтенд-билда нет, CDN не используется |
 
 ## Карта маршрутов
@@ -144,14 +144,16 @@ PascalCase-путь файла. Источник истины — директи
   AuthService сам проверяет, что аккаунт привязан и имеет роль Admin; ошибки
   `external_login_not_linked`, `telegram_admin_only`, `user_disabled` показываются сообщением.
   Cookie-сессия выдаётся только после успешного RPC; `IsNewUser` всегда `false`.
-- **`/workspace/settings`.** Панель Telegram показывается только при `IsAdmin && TelegramEnabled`.
+- **`/workspace/settings`.** Панель Telegram-входа показывается только при `IsAdmin && TelegramEnabled`.
   Администратор привязывает Telegram виджетом (`?handler=LinkTelegram` → `LinkExternalProviderAsync`),
   отвязывает формой (`?handler=UnlinkTelegram` с `providerSub` → `UnlinkExternalProviderAsync`).
   Список привязок читается `ListExternalProvidersAsync` и фильтруется по `provider = "telegram"`.
   Оба POST-обработчика возвращают 404 при выключенной функции и 403 не-администратору;
-  AuthService повторно проверяет роль и статус, поэтому скрытие UI не является защитой.
-  Конфликты показываются сообщением: `external_login_already_linked` — уже привязан к своему
-  аккаунту, `external_login_conflict` — к чужому, `external_login_not_found` — отвязывать нечего.
+  AuthService повторно проверяет статус при привязке/отвязке и роль при входе, поэтому скрытие UI
+  не является защитой. Конфликты показываются сообщением: `external_login_already_linked` — уже
+  привязан к своему аккаунту, `external_login_conflict` — к чужому, `external_login_not_found` —
+  отвязывать нечего. Отдельная карточка «Telegram-канал» в этом же кабинете управляется бонусом и
+  доступна не только администратору — см. раздел «Бонус за Telegram-канал» ниже.
 - **CSP и POST.** При включённом Telegram в CSP добавляются `https://telegram.org` (`script-src`)
   и `https://oauth.telegram.org` (`frame-src`); при пустых ключах политика не меняется.
   Виджет и скрытые формы отправляются обычным POST Razor Pages: antiforgery-токен добавляется
@@ -160,9 +162,62 @@ PascalCase-путь файла. Источник истины — директи
   `script-src 'self' 'unsafe-inline'`.
 - **Ограничения.** Нет Telegram-регистрации и автосоздания аккаунта, входа по Telegram для
   не-администраторов и отдельного Telegram-провайдера в cookie-схеме `External` (это не OAuth).
-  Домен для Login Widget задаётся владельцем в BotFather (`/setdomain`); без него Telegram
-  отвечает `Bot domain invalid` даже при корректных ключах. Порядок запуска — в корневом
+  Привязка/отвязка Telegram в AuthService разрешена любому `Active`-аккаунту (нужна для бонуса за
+  канал), но вход и панель Telegram-входа в `/workspace/settings` остаются только для
+  администраторов. Домен для Login Widget задаётся владельцем в BotFather (`/setdomain`); без него
+  Telegram отвечает `Bot domain invalid` даже при корректных ключах. Порядок запуска — в корневом
   [CLAUDE.md](../../CLAUDE.md).
+
+### Бонус за Telegram-канал
+
+Отдельный от Telegram-входа поток: пользователь привязывает Telegram и получает однократный
+денежный бонус, если состоит в настроенном канале. Настройки — в Admin → `/admin` → Promotions
+(`Pages/Admin/Index.cshtml{,.cs}`), секция Telegram Channel Bonus; хранятся в
+`billing.platform_settings` под ключами `promotions.telegram_channel.enabled` (дефолт `false`),
+`amount_usd` (дефолт `0.40`, `0.01..100`), `url` (`t.me`/`telegram.me`, нормализуется в `https`,
+query/fragment отбрасываются), `chat_id` (`@username` 5..32 или числовой Telegram id, включая
+`-100…`) и `admin_only` (дефолт `true`). Валидация — общая
+[`TelegramChannelBonusSettingsRules`](Services/Promotions/TelegramChannelBonusSettings.cs); при
+ошибке `SavePromo` ничего не сохраняет и перезагружает прежние значения. Старые промо-ключи
+(`start_balance`, `first_top_up`) и стартовый/первый бонусы не меняются. Секция в админке видна
+администратору всегда, даже при `Enabled=false`.
+
+- **Карточка «Telegram-канал» (`/workspace/settings`).** Отдельная от admin-only карточки
+  Telegram-входа. Видна только при `Enabled && настроены URL и chat_id && User.Status == Active &&
+  (IsAdmin || !AdminOnly)`. При выключенном/недостроенном бонусе POST-обработчики
+  `LinkChannelTelegram` и `CheckTelegramChannel` возвращают 404, при неподходящем пользователе
+  (`PendingVerification`/`Disabled`, либо non-admin при `admin_only=true`) — 403 до вызова
+  проверки членства и начисления. `LinkChannelTelegram` дополнительно возвращает 404, если не
+  настроен Telegram-вход (`Telegram:BotToken`/`Telegram:BotUsername`, нет `TelegramLoginVerifier`):
+  без виджета привязать Telegram нельзя, но для уже привязанного аккаунта `CheckTelegramChannel`
+  продолжает работать. Проверка на сервере повторяется в каждом POST-обработчике, а не только
+  скрытием блока.
+- **Поток.** Если Telegram ещё не привязан, карточка рендерит Telegram Login Widget (подпись
+  проверяет тот же `TelegramLoginVerifier`) и скрытую POST-форму `?handler=LinkChannelTelegram`;
+  после валидной подписи вызывается `AuthProvider.LinkExternalProviderAsync(userId, "telegram",
+  id)` (уже существующая своя привязка не ошибка) и сразу проверяется членство. Для уже
+  привязанного Telegram показывается кнопка «Проверить подписку» (`?handler=CheckTelegramChannel`),
+  для уже начисленного бонуса — статус без виджета и кнопки. Сумма берётся только из серверных
+  настроек; повторное начисление невозможно (Billing идемпотентен). Не-участник получает
+  сообщение без начисления.
+- **Клиент членства.** [`TelegramChannelMembershipClient`](Support/TelegramChannelMembershipClient.cs)
+  (`ITelegramChannelMembershipClient`) шлёт `POST {origin(Support:Bot:Endpoint)}/v1/telegram/channel-member`
+  с `Authorization: Bearer <Support:Bot:AuthToken>` и JSON `{chatId,userId}`; использует
+  named-HttpClient `SupportBotEventWorker` и истекает вместе с запросом. **Новых env-ключей
+  WebApp не требуется** — переиспользуются существующие `Support:Bot:Endpoint`/`Support:Bot:AuthToken`
+  (в prod compose уже заданы); отдельный токен бота-проверяющего живёт в `tg_bot`
+  (`TELEGRAM_CHANNEL_BOT_TOKEN`). Клиент **fail-closed**: не задан endpoint/токен, не-200,
+  network/timeout, невалидный или противоречивый JSON (`isMember`/`status` не согласованы) →
+  `Succeeded=false` с кодом (`not_configured`/`unavailable`/`http_error`/`invalid_response`/
+  `network_error`/`invalid_request`), начисление не выполняется. В лог пишутся только HTTP-статус
+  и код ошибки, без токена и тела ответа Telegram.
+- **Локализация и UI.** Все строки карточки/ошибок — в `Resources/SharedResource.{ru,en}.resx`
+  (`Settings_TelegramChannel*`) и `Resources/Pages/Workspace/Settings.{ru,en}.resx`; оба языка
+  обязательны. Inline-обработчик `onOrrTelegramChannelLink` разрешён текущей
+  `script-src 'self' 'unsafe-inline'`; POST-форма защищена antiforgery тег-хелпером. Виджет
+  использует `telegram.org`/`oauth.telegram.org`, которые добавляются в CSP только при включённом
+  Telegram-входе (`Telegram:BotToken`+`Telegram:BotUsername`); без него виджет в карточке не
+  рендерится (показывается предупреждение о недоступности).
 
 ### Личная статистика (`/workspace/stats`)
 
@@ -688,7 +743,7 @@ BillingService своей котировкой.
 | `Telegram:{BotToken,BotUsername}` | Telegram Login Widget (только администраторы); оба ключа обязательны, пусто → виджет скрыт, POST-обработчики 404, CSP не расширяется. `BotToken` — секрет (env/secret), `BotUsername` без `@`. В prod compose — `Telegram__BotToken`/`Telegram__BotUsername` из `TELEGRAM_LOGIN_BOT_TOKEN`/`TELEGRAM_LOGIN_BOT_USERNAME` |
 | `Email:*` | транспорт, SMTP-хост/порт/SSL, отправитель, `BatchDelayMs`; секреты (`BrevoApiKey`, SMTP-логин/пароль) — только env/secret |
 | `Support:{Inbox,TelegramUrl}` | получатель формы `/support` и альтернативный канал |
-| `Support:Bot:{Enabled,Endpoint,AuthToken,RequestTimeoutSeconds,MaxAttempts,RetryDelaySeconds}` | канал Telegram-бота BOT-001; `Enabled=false` по умолчанию, `AuthToken` — только env/secret (в `appsettings.json` отсутствует) |
+| `Support:Bot:{Enabled,Endpoint,AuthToken,RequestTimeoutSeconds,MaxAttempts,RetryDelaySeconds}` | канал Telegram-бота BOT-001 (`Enabled=false` по умолчанию, `AuthToken` — только env/secret, в `appsettings.json` отсутствует); те же `Endpoint`/`AuthToken` переиспользует `TelegramChannelMembershipClient` для `POST {origin}/v1/telegram/channel-member` (новых env-ключей бонуса нет) |
 | `ProductAnalytics:*` | синк `orr_analytics` (`Enabled`, `ConnectionString`, `IdentitySalt`, `Environment`, размеры очереди) |
 | `Analytics:{GoogleTagId,YandexCounterId}` | теги веб-аналитики в layout; пусто → сниппет не рендерится, CSP остаётся строгим |
 | `ExchangeRates:*` | display-only курсы ЦБ РФ + фолбэки |
@@ -756,10 +811,14 @@ BillingService своей котировкой.
   Telegram это `Telegram:BotToken` и `Telegram:BotUsername`, плюс домен в BotFather (`/setdomain`);
   без ключей виджет скрыт и POST-обработчики отдают 404.
 - **Telegram-вход — только для администраторов, и это проверяет AuthService.** Скрытие панели
-  в `/workspace/settings` и виджета — не граница безопасности: `LoginWithLinkedExternalProvider`,
-  `LinkExternalProvider` и `UnlinkExternalProvider` отклоняют не-Admin с `telegram_admin_only`,
-  а legacy `LoginOrRegisterWithExternalProvider(provider = "telegram")` — всегда. Не ослаблять
-  и не добавлять автосоздание или автолинковку Telegram.
+  в `/workspace/settings` и виджета — не граница безопасности: `LoginWithLinkedExternalProvider`
+  отклоняет не-Admin с `telegram_admin_only`, а legacy
+  `LoginOrRegisterWithExternalProvider(provider = "telegram")` — всегда. Привязка/отвязка
+  Telegram (`LinkExternalProviderAsync`/`UnlinkExternalProviderAsync`) разрешена любому
+  `Active`-аккаунту — на ней работает бонус за Telegram-канал; поэтому границу входа держит
+  именно login RPC/legacy-путь, а доступ к бонусу перепроверяется на сервере в POST-обработчиках
+  `LinkChannelTelegram`/`CheckTelegramChannel` (404/403). Не ослаблять и не добавлять автосоздание
+  или автолинковку Telegram.
 - **`<img src="/providers/logo/{id}">` можно рендерить безусловно** — `PublicProviderLogoController` сам отдаёт либо загруженный лого (`LogoBytes`), либо сгенерированную SVG-монограмму. Не дублируйте на вызывающей стороне проверку «`HasLogo`?» перед вставкой тега: это ровно тот баг, из-за которого на `/models` провайдеры без загруженного лого (DeepSeek, Z.ai, MiniMax, …) показывали уродливые текстовые инициалы, а на `/providers/{id}` и `/` — нормальный бренд-бейдж. Проверка нужна только там, где по факту отсутствия лого **меняется поведение** (например, фильтр-кнопка в шапке каталога рендерит инициал вместо картинки, чтобы не возиться со стилями).
 - **`AddMemoryCache()` — без `SizeLimit`, и возвращать его нельзя.** С заданным `SizeLimit`
   ASP.NET требует `Size` у **каждой** записи, а забытый `Size` не деградирует, а бросает
@@ -778,7 +837,10 @@ BillingService своей котировкой.
   markdown, курсы ЦБ, activity, support, страницы Tools,
   SEO-заголовки layout (`SeoHeadTests` — canonical без query, noindex на /login и /signup,
   description и OG/Twitter-теги), Telegram-вход (подпись/auth_date, handler'ы, CSP и виджет,
-  antiforgery — `TelegramLoginVerifierTests`, `TelegramLoginHandlerTests`, `TelegramWebTests`).
+  antiforgery — `TelegramLoginVerifierTests`, `TelegramLoginHandlerTests`, `TelegramWebTests`),
+  бонус за Telegram-канал (`TelegramChannelBonusSettingsTests`, `TelegramChannelBonusSettingsPageTests`,
+  `TelegramChannelBonusWebTests`, `TelegramChannelMembershipClientTests` — видимость, 404/403,
+  fail-closed клиент, однократное начисление).
 - **E2E** — Playwright, opt-in (`tests/OpenRussiaRouter.E2ETests`). База —
   `ORR_E2E_BASE_URL` / `e2e.local.json` (дефолт `http://localhost:5004`), креды —
   `ORR_E2E_USER_EMAIL`/`ORR_E2E_USER_PASSWORD`; **без кредов тесты тихо скипаются**.

@@ -150,6 +150,30 @@ public sealed class TelegramChannelBonusWebTests(WebAppFactory factory) : IClass
         body.Should().Contain("name=\"TelegramChannelAdminOnly\"");
     }
 
+    [Theory]
+    [InlineData("User", "PendingVerification", false)]
+    [InlineData("User", "Disabled", false)]
+    [InlineData("User", "Active", true)]
+    [InlineData("Admin", "Disabled", true)]
+    public async Task Settings_NonEligibleUser_PostsAreForbiddenAtTheServer(
+        string role, string status, bool adminOnly)
+    {
+        using var configuredFactory = CreateFactory(
+            factory, role, status,
+            enabled: true, adminOnly: adminOnly, hasBonus: false, linked: true);
+        using var client = configuredFactory.CreateClient();
+
+        using var check = await client.PostAsync(
+            "/workspace/settings?handler=CheckTelegramChannel",
+            new FormUrlEncodedContent(new Dictionary<string, string>()));
+        using var link = await client.PostAsync(
+            "/workspace/settings?handler=LinkChannelTelegram",
+            new FormUrlEncodedContent(new Dictionary<string, string>()));
+
+        check.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        link.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
     [Fact]
     public async Task Settings_DisabledBonus_HidesChannelBonusBlock()
     {

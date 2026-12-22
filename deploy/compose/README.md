@@ -26,6 +26,15 @@ passes them to WebApp as `Telegram__BotToken`/`Telegram__BotUsername`. The bot d
 set in BotFather (`/setdomain` → `rawrter.com`), otherwise Telegram answers `Bot domain invalid`.
 Owner launch steps and the choice of bot are in the root `CLAUDE.md`.
 
+Telegram channel bonus (membership check via `tg_bot`) adds **no new WebApp env keys**:
+`compose.prod.yml` already passes the existing `Support__Bot__Endpoint`/`Support__Bot__AuthToken`
+(backed by `SUPPORT_BOT_TOKEN`) and WebApp calls `POST {origin}/v1/telegram/channel-member` on
+that bot. The optional checking-bot token lives only in the bot's own env file,
+`TELEGRAM_CHANNEL_BOT_TOKEN` in `/opt/rawrter-tg-bot/.env` (not `/opt/orr/.env` and not
+`TELEGRAM_LOGIN_BOT_TOKEN`; the main `@rawrtersupbot` token is not used for membership checks).
+The bonus is disabled by default (`promotions.telegram_channel.enabled=false`) and the channel
+and separate bot are not created yet; owner steps are in the root `CLAUDE.md`.
+
 ## Layout on the server (`/opt/orr/`)
 
 ```

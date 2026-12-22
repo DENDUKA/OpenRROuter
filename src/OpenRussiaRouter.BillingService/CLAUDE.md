@@ -38,7 +38,7 @@ singleton `FxQuoteService` (named HTTP-клиент `BillingFx`) и hosted-се�
 | Слой | Где | Что |
 |---|---|---|
 | Domain | `Domain/Entities` | `LedgerEntry`, `ModelPrice`, `ModelProvider`, `UsageRecord`, `ActivityByTokenRecord`, `ActivitySummary` (+`ActivityModelSummary`/`ActivityKeySummary`), `AdminRequestRecord`, `ApiKeySpendLimit`, `ApiKeyLimitSummary`, `Payment`, `PaymentEvent` (+`PaymentEventInput`, `ConfirmOutcome`, `ApplyOutcome`), `BillingAnomaly`, `Tag` |
-| Domain | `Domain/Enums` | `LedgerEntryType` (`VirtualTopUp`, `UsageCharge`, `Correction`, `ExternalTopUp`, `Promo1`, `FirstTopUpBonus`), `PaymentStatus` (`Created`/`Paid`/`Canceled`/`Expired`/`Refunded`/`ChargedBack`) |
+| Domain | `Domain/Enums` | `LedgerEntryType` (`VirtualTopUp`, `UsageCharge`, `Correction`, `ExternalTopUp`, `Promo1`, `FirstTopUpBonus`, `TelegramChannelBonus`), `PaymentStatus` (`Created`/`Paid`/`Canceled`/`Expired`/`Refunded`/`ChargedBack`) |
 | Application | `Application/Services` | `BillingApplicationService` (фасад), `IBillingRepository`, `FxQuoteService` (+`ExchangeRateOptions`, `PaymentOptions`, `FxQuote`, `FxQuoteException`), `ReasoningEffort`, `RecordUsageResult`, `BillingPaginationOptions` |
 | Infrastructure | `Infrastructure/Grpc` | `GrpcBillingService` — тонкий адаптер gRPC → фасад (все деньги в proto ходят строками, парсинг/формат `InvariantCulture`) |
 | Infrastructure | `Infrastructure/Auth` | `ServiceAuthInterceptor` + `ServiceAuthOptions` — s2s-защита мутирующих RPC |
@@ -79,13 +79,25 @@ singleton `FxQuoteService` (named HTTP-клиент `BillingFx`) и hosted-се�
   `ListTopUpsAsync` (по пользователю), `ListAllTopUpsAsync` (админский keyset-пейджинг по
   `(created_at_utc, id)` + фильтры по userIds и сумме; total кешируется в `_topUpsCountCache`).
 - **Промо**: `GrantStartBalanceAsync` (тип `Promo1`, ключ `promo1:{userId}`, отказ при сумме `<=0`
-  или `>100`, повтор возвращает существующую запись), `GrantFirstTopUpBonusAsync` (тип
+  или `>100`, повтор возвращает существующую запись), `GrantTelegramChannelBonusAsync` (тип
+  `TelegramChannelBonus = 6`, ключ `telegram_channel_bonus:{userId}`; сумма `>0 && <=100`, иначе
+  `invalid_amount` без записи; повтор возвращает `granted=false` + существующий
+  `ledger_entry_id` + пустой `error_code`; гонка закрыта unique-индексом на
+  `idempotency_key` и `on conflict do nothing`/`GetOrAdd`; `IsUserPayment=false`, поэтому бонус не
+  считается платным пополнением и не сдвигает `HasUserHadPaidTopUp`/first-top-up; независим от
+  `Promo1`), `GetTelegramChannelBonusStatusAsync` (читающий статус: `HasBonus`, `LedgerEntryId`,
+  `AmountUsd`, `GrantedAtUtc`; без побочных эффектов), `GrantFirstTopUpBonusAsync` (тип
   `FirstTopUpBonus`, ключ `first_top_up_bonus:{paymentId}`; требует `Payment.Status=Paid` и снапшот
   `BonusPercent`, проверяет «первое оплаченное пополнение» через
   `HasUserHadPaidTopUpAsync(userId, excludePaymentId: payment.Id)` — текущий платёж исключается по
   индексу `idempotency_key='payment:{paymentId}'`, иначе `ConfirmPaymentAtomicAsync` уже вставил
   `ExternalTopUp` с `is_user_payment=true` ДО бонуса и «первое пополнение» было бы всегда
-  «не первым»; затем `UpdatePaymentBonusAsync`.
+  «не первым»; затем `UpdatePaymentBonusAsync`. `GrantTelegramChannelBonusAsync` и
+  `GrantStartBalanceAsync` сбрасывают кеш `_topUpsPageKeysetCache`). В историях пополнений
+  (`ListTopUpsAsync` и `ListAllTopUpsAsync`, PG и InMemory) в выборку входят `TelegramChannelBonus`
+  наряду с `Promo1`; `HasUserHadPaidTopUpAsync` их не учитывает (`is_user_payment = false`).
+  Отдельной SQL-миграции для бонуса нет — используется существующий `billing.ledger_entries` и
+  его unique-индекс по `idempotency_key`.
 - **Каталог**: `UpsertModelAsync` требует `ModelId`/`DisplayName`/`RouterModelId`/`PriceVersion`,
   `Price.EnsureValid()`, нормализует reasoning-efforts через `ReasoningEffort`
   (канон: `none|minimal|low|medium|high|xhigh|max|ultra|thinking`; при `SupportsReasoning=false` списки должны быть
@@ -105,6 +117,9 @@ singleton `FxQuoteService` (named HTTP-клиент `BillingFx`) и hosted-се�
 - **Platform settings**: `GetPlatformSettingAsync`/`SetPlatformSettingAsync` — generic key/value.
   Промо-настройки читаются gRPC-методом `GetPromotionSettings` прямо по ключам
   `promotions.start_balance.enabled|amount_usd`, `promotions.first_top_up.enabled|percent`.
+  Настройки бонуса за Telegram-канал (`promotions.telegram_channel.enabled|amount_usd|url|chat_id|admin_only`)
+  в `GetPromotionSettings` не входят: WebApp читает/пишет их напрямую через
+  `GetPlatformSetting`/`SetPlatformSetting`.
 - **Личная статистика пользователя**:
   `GetUserUsageStatsAsync(userId, summaryFromUtc, summaryToUtc, heatmapFromUtc, heatmapToUtc)` —
   агрегация `billing.usage_records` по `user_id` (без списка ключей, поэтому учитываются
@@ -121,7 +136,7 @@ singleton `FxQuoteService` (named HTTP-клиент `BillingFx`) и hosted-се�
 - **Баланс = `billing.user_balances`** — денормализованная таблица `user_balances(user_id PK, balance_amount numeric(18,6))`, синхронизируемая при каждом изменении леджера. Чтение — `O(1)`, запись — атомарный `UPDATE ... SET balance = balance + amount` внутри транзакции списания (T-028), причём `amount` **зажат остатком** (`greatest(amount, -balance)`, T-070), так что баланс не уходит в минус. Кеша нет. Леджер append-only, глобальный unique-индекс на `idempotency_key`. Идемпотентность на уровне репозитория (T-069): ledger insert идёт ПЕРВЫМ через CTE с `ON CONFLICT DO NOTHING`; `user_balances` обновляется ТОЛЬКО если insert реально вставил строку (cross-join + `EXISTS`). Двойной вызов с одним `requestId` дебетует баланс ровно один раз.
 - Ключи идемпотентности: `usage:{requestId}`, `payment:{paymentId}`, `refund:{paymentId}`,
   `chargeback:{paymentId}`, `refund_bonus:{paymentId}`, `promo1:{userId}`,
-  `first_top_up_bonus:{paymentId}`; админское пополнение — ключ от вызывающего.
+  `first_top_up_bonus:{paymentId}`, `telegram_channel_bonus:{userId}`; админское пополнение — ключ от вызывающего.
 - Все денежные колонки — `numeric(18,6)`; **любой расчёт денег в C# округляется через единый
   `MoneyRounding.Round` (BuildingBlocks/Money, `ToEven`, 6 знаков)** — стоимость usage, `credited_usd`
   и `bonus_usd`. Bankers' rounding совпадает с PostgreSQL scale-coercion `numeric(18,6)`/`numeric(12,6)`,
@@ -159,14 +174,17 @@ singleton `FxQuoteService` (named HTTP-клиент `BillingFx`) и hosted-се�
 `RecordUsage`, `CreateVirtualTopUp`, `UpsertApiKeyLimitSettings`, `UpsertModelPrice`,
 `UpsertModels`, `UpsertTag`, `DeleteTag`, `CreatePayment`, `AttachProviderRef`,
 `ConfirmPaymentByProvider`, `ApplyPaymentEvent`, `AcquireStalePayments`, `UpsertModelProvider`,
-`DeleteModelProvider`, **`GrantStartBalance`, `GrantFirstTopUpBonus`, `SetPlatformSetting`**
-(последние три — «печатает деньги»/правит настройки; T-002), а также SUB-002 —
+`DeleteModelProvider`, **`GrantStartBalance`, `GrantTelegramChannelBonus`, `GrantFirstTopUpBonus`,
+`SetPlatformSetting`** (последние — «печатают деньги»/правят настройки; T-002), а также SUB-002 —
 `IngestSubscriptionUsage`, `RecordQuotaSnapshots`, `SaveUsageWatermark` (caller `collector`) и
 `UpsertSubscription` (caller `webappadmin`). Читающие методы (`GetBalance`, `ListPublicModels`,
-`GetFxQuote`, `HasUserHadPaidTopUp`, `GetPromotionSettings`, **`ListSubscriptions`,
-`GetUsageWatermark`, `GetUserUsageStats`**, …) открыты намеренно. `GetUserUsageStats` —
-читающий RPC для `/workspace/stats`: он намеренно не входит ни в `ProtectedBillingMethods`, ни в
-`ServiceAuth:MethodPolicies` (границу «свой `userId` или администратор» держит WebApp).
+`GetFxQuote`, `HasUserHadPaidTopUp`, `GetPromotionSettings`, **`GetTelegramChannelBonusStatus`**,
+**`ListSubscriptions`, `GetUsageWatermark`, `GetUserUsageStats`**, …) открыты намеренно.
+`GetTelegramChannelBonusStatus` — читающий статус бонуса за Telegram-канал: он намеренно не
+входит ни в `ProtectedBillingMethods`, ни в `ServiceAuth:MethodPolicies` (без побочных эффектов).
+`GetUserUsageStats` — читающий RPC для `/workspace/stats`: он намеренно не входит ни в
+`ProtectedBillingMethods`, ни в `ServiceAuth:MethodPolicies` (границу «свой `userId` или
+администратор» держит WebApp).
 `ServiceAuthPolicyCoverageTests` не пропустит политику для незащищённого метода, а
 integration-тест читает `GetUserUsageStats` без s2s-заголовков; добавлять его в защищённые «на
 всякий случай» не нужно. Клиент присылает

@@ -345,7 +345,7 @@ do nothing`), а доставкой в Billing занимается фоновы
 
 ### 4.2 AuthService — аккаунты и API-ключи
 
-**Назначение:** пользователи, сессии, жизненный цикл API-ключей, email-верификация, инвайты, внешний логин (Google/Yandex; Telegram — только для администраторов). **gRPC (порт 5001)** + HTTP `/health`. Layered: Domain → Application → Infrastructure.
+**Назначение:** пользователи, сессии, жизненный цикл API-ключей, email-верификация, инвайты, внешний логин (Google/Yandex; Telegram-вход — только для администраторов, привязка/отвязка Telegram — любому `Active`-аккаунту). **gRPC (порт 5001)** + HTTP `/health`. Layered: Domain → Application → Infrastructure.
 
 #### Структура
 
@@ -409,7 +409,7 @@ src/OpenRussiaRouter.AuthService/
 
 #### Telegram-вход (только администраторы)
 
-Telegram Login Widget на `/login` и привязка/отвязка в `/workspace/settings` работают только для администраторов. Вход идёт по уже существующей записи `auth.external_logins` с `provider = "telegram"` и не создаёт/не привязывает аккаунт автоматически; legacy `LoginOrRegisterWithExternalProvider(provider = "telegram")` всегда отклоняется `telegram_admin_only`. Новые RPC — `LoginWithLinkedExternalProvider`, `LinkExternalProvider`, `UnlinkExternalProvider`, `ListExternalProviders` (аддитивно к `auth.proto`); миграция не требуется. Политика admin-only проверяется в `ExternalLoginService`, а не только в UI. Подробности — в `src/OpenRussiaRouter.AuthService/CLAUDE.md`, `src/OpenRussiaRouter.WebApp/CLAUDE.md` и корневом `CLAUDE.md`.
+Telegram Login Widget на `/login` и панель входа в `/workspace/settings` работают только для администраторов. Вход идёт по уже существующей записи `auth.external_logins` с `provider = "telegram"` и не создаёт/не привязывает аккаунт автоматически; legacy `LoginOrRegisterWithExternalProvider(provider = "telegram")` всегда отклоняется `telegram_admin_only`. Новые RPC — `LoginWithLinkedExternalProvider`, `LinkExternalProvider`, `UnlinkExternalProvider`, `ListExternalProviders` (аддитивно к `auth.proto`); миграция не требуется. Политика Telegram-входа проверяется в `ExternalLoginService`, а не только в UI. Привязка/отвязка Telegram (`LinkExternalProviderAsync`/`UnlinkExternalProviderAsync`) при этом разрешена любому `Active`-аккаунту — на этом работает отдельный бонус за Telegram-канал (см. §4.6 и §13). Подробности — в `src/OpenRussiaRouter.AuthService/CLAUDE.md`, `src/OpenRussiaRouter.WebApp/CLAUDE.md` и корневом `CLAUDE.md`.
 
 #### БД
 
@@ -481,6 +481,8 @@ src/OpenRussiaRouter.BillingService/
 
 **`CreateVirtualTopUpAsync`** — админское пополнение (`ValidatePositiveUsd`, idempotencyKey).
 
+**Промо-начисления:** `GrantStartBalanceAsync` (`Promo1`, ключ `promo1:{userId}`), `GrantFirstTopUpBonusAsync` (`FirstTopUpBonus`, ключ `first_top_up_bonus:{paymentId}`) и `GrantTelegramChannelBonusAsync` (`TelegramChannelBonus = 6`, ключ `telegram_channel_bonus:{userId}`). Бонус за Telegram-канал начисляется один раз в USD (`0 < amount <= 100`, иначе `invalid_amount`), повтор возвращает `granted=false` + существующий `ledger_entry_id` + пустой `error_code`; запись пишется с `is_user_payment=false`, поэтому не считается платным пополнением и не влияет на `HasUserHadPaidTopUp`/бонус первого пополнения. Стартовый бонус (`Promo1`) и бонус первого пополнения остаются отдельными. `GetTelegramChannelBonusStatusAsync` — читающий статус без побочных эффектов (`HasBonus`, `LedgerEntryId`, `AmountUsd`, `GrantedAtUtc`). Оба типа промо (`Promo1`, `TelegramChannelBonus`) входят в `ListTopUpsAsync`/`ListAllTopUpsAsync`. Настройки канала хранятся в `billing.platform_settings` (`promotions.telegram_channel.enabled|amount_usd|url|chat_id|admin_only`) и читаются WebApp напрямую через `Get/SetPlatformSetting`; `GetPromotionSettings` их не отдаёт. Новых SQL-миграций нет — используется существующий `billing.ledger_entries` и unique-индекс по `idempotency_key`.
+
 **`UpsertModelAsync`** — каталог. Требует `ModelId`/`DisplayName`/`RouterModelId`/`PriceVersion`, `Price.EnsureValid()`.
 
 **`UpsertTagAsync` / `DeleteTagAsync`** — валидация id (`TagIdRegex`, ≤50), displayName (≤100), цвет (`HexColorRegex`).
@@ -509,7 +511,7 @@ Keyset-курсор `"{createdAtUtc:O}|{id}"` (`ParseCursor`), размер из
 
 #### gRPC API (billing.proto)
 
-Hot-path: `CheckBalanceAndModel`, `RecordUsage`. UI: `ListPublicModels`, `GetBalance`, `CreateVirtualTopUp`, `ListUsage`, `ListBillingAnomalies`, `UpsertModelPrice`, читающий `GetUserUsageStats` (личная статистика `/workspace/stats`, без s2s-политики). Админ: `ListActivityByToken`, `GetActivitySummary`, `ListTopUps`, `ListAdminRequests`. Теги: `ListTags/UpsertTag/DeleteTag`. Платежи: `CreatePayment`, `AttachProviderRef`, `ConfirmPaymentByProvider`, `ApplyPaymentEvent`, `GetPayment`, `ListPayments`, `AcquireStalePayments`. Лимиты: `GetApiKeyLimitSettings`, `UpsertApiKeyLimitSettings`, `ListApiKeyLimitSummaries`. Platform settings: `GetPlatformSetting`, `SetPlatformSetting`. FX: `GetFxQuote`.
+Hot-path: `CheckBalanceAndModel`, `RecordUsage`. UI: `ListPublicModels`, `GetBalance`, `CreateVirtualTopUp`, `ListUsage`, `ListBillingAnomalies`, `UpsertModelPrice`, читающий `GetUserUsageStats` (личная статистика `/workspace/stats`, без s2s-политики). Админ: `ListActivityByToken`, `GetActivitySummary`, `ListTopUps`, `ListAdminRequests`. Теги: `ListTags/UpsertTag/DeleteTag`. Платежи: `CreatePayment`, `AttachProviderRef`, `ConfirmPaymentByProvider`, `ApplyPaymentEvent`, `GetPayment`, `ListPayments`, `AcquireStalePayments`. Лимиты: `GetApiKeyLimitSettings`, `UpsertApiKeyLimitSettings`, `ListApiKeyLimitSummaries`. Промо: `GrantStartBalance`, `GrantFirstTopUpBonus`, `GrantTelegramChannelBonus` (мутирующий, s2s `webappadmin`), `GetTelegramChannelBonusStatus` (читающий, без s2s). Platform settings: `GetPlatformSetting`, `SetPlatformSetting`. FX: `GetFxQuote`.
 
 ---
 
@@ -720,7 +722,7 @@ src/OpenRussiaRouter.WebApp/
 - `AddSeqLogging("webapp")` + `AddOpenTelemetryMetrics` (`MapOpenTelemetryEndpoints`).
 - **Cookie-auth:** основная схема `Cookies` (LoginPath `/Login`, 30 дней, sliding) + вторая схема `External` (`.orr.ext`) для OAuth.
 - **Google-логин** регистрируется условно — только если заданы `Google:ClientId`/`Google:ClientSecret`. Без гварда OAuth-хендлер падает с 500 на `/Login`.
-- **Telegram-вход** — Telegram Login Widget включается только при заданных `Telegram:BotToken`/`Telegram:BotUsername`; при пустых ключах виджет скрыт, POST-обработчики отдают 404, CSP не расширяется. Вход и привязка — только для администраторов; проверка подписи и `auth_date` выполняется `TelegramLoginVerifier`.
+- **Telegram-вход** — Telegram Login Widget включается только при заданных `Telegram:BotToken`/`Telegram:BotUsername`; при пустых ключах виджет скрыт, POST-обработчики отдают 404, CSP не расширяется. Вход и панель Telegram-входа в `/workspace/settings` — только для администраторов; привязка/отвязка Telegram в AuthService разрешена также любому `Active`-аккаунту для бонуса за Telegram-канал. Проверка подписи и `auth_date` выполняется `TelegramLoginVerifier`.
 - **gRPC-клиенты** Auth(5001)/Billing(5002)/ControlPlane(5003)/Collector(5005) — каждый scoped-провайдер, keep-alive + `GrpcDeadlineInterceptor`.
 - **Именованные `HttpClient`:** `ApiGateway` (`ApiGatewayUrl`, 120с), `RouterNode` (HTTP/1.1 exact, 20с), `DirectNodeChat` (HTTP/1.1, 120с — для UI-теста прокси).
 - `AddEmailInfrastructure`.
@@ -769,6 +771,13 @@ src/OpenRussiaRouter.WebApp/
 **Pay:**
 - `/pay/mock` — mock-провайдер для тестов
 
+#### Бонус за Telegram-канал
+
+Отдельный от Telegram-входа поток в `/workspace/settings`: пользователь привязывает Telegram и получает однократный бонус в USD, если состоит в настроенном канале. Карточка «Telegram-канал» показывается только при включённом бонусе, заданных URL и chat id, статусе пользователя `Active` и (`Admin` или `admin_only=false`); при выключенном/недостроенном бонусе POST-обработчики `LinkChannelTelegram`/`CheckTelegramChannel` возвращают 404, неподходящему пользователю — 403. Привязка виджетом дополнительно требует настроенного Telegram-входа (`Telegram:BotToken`+`Telegram:BotUsername`), иначе `LinkChannelTelegram` отдаёт 404 (для уже привязанного Telegram `CheckTelegramChannel` работает). Для непривязанного Telegram карточка рендерит Telegram Login Widget и скрытую POST-форму; после валидной подписи (`TelegramLoginVerifier`) и `LinkExternalProviderAsync` сразу проверяется членство. Для привязанного Telegram доступна только кнопка «Проверить подписку»; повторное начисление невозможно.
+
+- **Настройки:** Admin → `/admin` → Promotions, ключи `billing.platform_settings` `promotions.telegram_channel.enabled` (дефолт `false`), `amount_usd` (дефолт `0.40`, `0.01..100`), `url` (`t.me`/`telegram.me`, нормализуется в `https`), `chat_id` (`@username` 5..32 или числовой Telegram id) и `admin_only` (дефолт `true`). Валидация — `TelegramChannelBonusSettingsRules`; при ошибке сохранение не выполняется.
+- **Клиент членства:** `TelegramChannelMembershipClient` шлёт `POST {origin(Support:Bot:Endpoint)}/v1/telegram/channel-member` с Bearer `Support:Bot:AuthToken` и JSON `{chatId,userId}`. Новых env-ключей WebApp нет — используются существующие `Support:Bot:Endpoint`/`Support:Bot:AuthToken` (в prod compose уже заданы); клиент fail-closed: ошибка конфигурации/HTTP/сети/JSON означает `Succeeded=false` и неначисление. Отдельный токен бота-проверяющего — `TELEGRAM_CHANNEL_BOT_TOKEN` в `/opt/rawrter-tg-bot/.env` (tg_bot). Подробности — `src/OpenRussiaRouter.WebApp/CLAUDE.md` и `tg_bot/README.md`.
+
 #### Email (`EmailDispatchWorker.cs`)
 
 Асинхронная отправка через `Channel`-очередь. Воркер дренит её последовательно: на сообщение до **3 попыток** с backoff 1с/2с/4с, на финальном провале сообщение отбрасывается (log error). После каждого — пауза `EmailSettings.BatchDelayMs` (дефолт 1000мс ≈ 1 msg/s, throttle под лимиты SMTP).
@@ -803,7 +812,8 @@ src/OpenRussiaRouter.WebApp/
 
 - **Только gRPC/HTTP-клиенты** — никакой прямой работы с БД.
 - **`RouterNodeApiProvider`** ходит на ноды `sk-or-*` ключом. Маппинг `RouterNodeTokens:{controlToken}` → `sk-or-*` задаётся в env. **Менять только через kustomize+git** — ArgoCD (`selfHeal`) откатит `kubectl set env`.
-- Google-логин не появится, пока не заданы оба `Google:*` секрета. Telegram-вход включается только при обоих `Telegram:BotToken`/`Telegram:BotUsername` и настроенном домене в BotFather; привязка и вход разрешены только администраторам.
+- Google-логин не появится, пока не заданы оба `Google:*` секрета. Telegram-вход включается только при обоих `Telegram:BotToken`/`Telegram:BotUsername` и настроенном домене в BotFather; вход и панель Telegram-входа в `/workspace/settings` разрешены только администраторам, а привязка/отвязка Telegram в AuthService — любому `Active`-аккаунту (для бонуса за Telegram-канал; веб-доступ к бонусу дополнительно проверяется сервером по настройкам и `admin_only`).
+- Бонус за Telegram-канал скрыт по умолчанию (`promotions.telegram_channel.enabled=false`); канал и отдельный бот-проверяющий ещё не созданы, для проверки членства нужен `TELEGRAM_CHANNEL_BOT_TOKEN` в `/opt/rawrter-tg-bot/.env` (не в env WebApp) и бот-администратор канала.
 
 #### Конфигурация
 
@@ -811,6 +821,7 @@ src/OpenRussiaRouter.WebApp/
 - `Email__SmtpUsername` / `Email__SmtpPassword` — SMTP creds (Brevo в проде)
 - `Google:ClientId` / `Google:ClientSecret` — для Google OAuth
 - `Telegram:BotToken` / `Telegram:BotUsername` — Telegram Login Widget (только администраторы); оба обязательны, `BotUsername` без `@`, `BotToken` — секрет. В prod compose — env `Telegram__BotToken`/`Telegram__BotUsername` из `TELEGRAM_LOGIN_BOT_TOKEN`/`TELEGRAM_LOGIN_BOT_USERNAME`
+- `Support:Bot:Endpoint` / `Support:Bot:AuthToken` — существующий канал Telegram-бота; те же значения WebApp переиспользует для проверки членства в Telegram-канале (`POST {origin}/v1/telegram/channel-member`). Новых env-ключей для бонуса нет; `TELEGRAM_CHANNEL_BOT_TOKEN` задаётся только в `/opt/rawrter-tg-bot/.env` (tg_bot)
 - `Payment:Rollypay:*` — настройки провайдера
 
 ---
@@ -926,7 +937,7 @@ src/OpenRussiaRouter.Contracts/
 | Сервис | Порт | Тип | Основные методы |
 |---|---|---|---|
 | `AuthService` | 5001 | gRPC | `ValidateApiKey`, `Login`, `RegisterUser`, `VerifyEmail`, `CreateApiKey`, `ListApiKeys`, `ListUsers`, `GetUser`, `UpdateUser`, `ChangePassword`, `LoginOrRegisterWithGoogle`, `LoginWithLinkedExternalProvider`, `LinkExternalProvider`, `UnlinkExternalProvider`, `ListExternalProviders` |
-| `BillingService` | 5002 | gRPC | `CheckBalanceAndModel`, `RecordUsage`, `ListPublicModels`, `GetBalance`, `CreateVirtualTopUp`, `UpsertModelPrice`, `ListUsage`, `ListBillingAnomalies`, `ListTags`, `CreatePayment`, `ConfirmPaymentByProvider`, `GetPlatformSetting`, `SetPlatformSetting` |
+| `BillingService` | 5002 | gRPC | `CheckBalanceAndModel`, `RecordUsage`, `ListPublicModels`, `GetBalance`, `CreateVirtualTopUp`, `UpsertModelPrice`, `ListUsage`, `ListBillingAnomalies`, `ListTags`, `CreatePayment`, `ConfirmPaymentByProvider`, `GrantTelegramChannelBonus`, `GetTelegramChannelBonusStatus`, `GetPlatformSetting`, `SetPlatformSetting` |
 | `RouterControlPlane` | 5003 | gRPC | `SelectRouterNode`, `ReleaseRouterNode`, `RegisterRouterNode`, `ListRouterNodes`, `GetRouterNodeDetails`, `PushUserIntegrationKey`, `SyncNodeIntegrationKeys`, `CheckNodeIntegrationKeysSync` |
 | `Collector` | 5005 | gRPC | `GetCapabilitiesSnapshot`, `ListNodeModelCatalog`, `GetNodeModels`, `GetProviderQuota`, `GetOpenRouterCatalog` |
 
@@ -1470,7 +1481,7 @@ kubectl exec -n orr-dev deploy/control-plane -- wget -qO- `
 
 **Google OAuth:** опционально, через cookie-схему `External` (`.orr.ext`). Требует `Google:ClientId` + `Google:ClientSecret`.
 
-**Telegram-вход:** опционально, Telegram Login Widget на `/login`; только для администраторов и только по уже привязанному Telegram-аккаунту (`auth.external_logins`). Требует `Telegram:BotToken` + `Telegram:BotUsername` и домен в BotFather (`/setdomain`). Не использует cookie-схему `External`.
+**Telegram-вход:** опционально, Telegram Login Widget на `/login`; только для администраторов и только по уже привязанному Telegram-аккаунту (`auth.external_logins`). Требует `Telegram:BotToken` + `Telegram:BotUsername` и домен в BotFather (`/setdomain`). Не использует cookie-схему `External`. Привязка/отвязка Telegram в AuthService разрешена любому `Active`-аккаунту (нужна для бонуса за Telegram-канал); `GetTelegramChannelBonusStatus` — читающий RPC без s2s, `GrantTelegramChannelBonus` — мутирующий под `ServiceAuth:MethodPolicies` (`webappadmin`).
 
 ### Хранение секретов
 
@@ -1576,7 +1587,18 @@ kubectl get applications -n argocd
 1. Выбрать бота в `@BotFather`. Существующий `@rawrtersupbot` (`rawrter-tg-bot`) технически подходит; отдельный бот нужен только для брендирования/изоляции токена.
 2. В `@BotFather` выполнить `/setdomain` для бота и указать `rawrter.com` (без `https://`), иначе виджет отвечает `Bot domain invalid`.
 3. Задать в WebApp `Telegram:BotToken` + `Telegram:BotUsername` (в prod compose — `TELEGRAM_LOGIN_BOT_TOKEN`/`TELEGRAM_LOGIN_BOT_USERNAME` в `/opt/orr/.env`, маппятся в `Telegram__BotToken`/`Telegram__BotUsername`; username без `@`). Оба значения обязательны.
-4. Перезапустить/выкатить WebApp (миграция БД не нужна). Администратор привязывает Telegram в `/workspace/settings`, после чего может входить через виджет на `/login`. Не-администраторам привязка и вход запрещены.
+4. Перезапустить/выкатить WebApp (миграция БД не нужна). Администратор привязывает Telegram в `/workspace/settings`, после чего может входить через виджет на `/login`. Вход по Telegram для не-администраторов запрещён; привязка/отвязка Telegram в AuthService при этом разрешена любому `Active`-аккаунту (используется бонусом за канал), но панель Telegram-входа остаётся admin-only.
+
+### Включение бонуса за Telegram-канал
+
+Канал и отдельный бот-проверяющий ещё не созданы; бонус по умолчанию выключен (`promotions.telegram_channel.enabled=false`), а карточка в кабинете скрыта. Порядок:
+
+1. Создать Telegram-канал.
+2. Создать отдельного бота в `@BotFather` (не `@rawrtersupbot` и не бота Telegram-входа).
+3. Добавить бота-проверяющего администратором канала — иначе `getChatMember` не отдаст статус участника.
+4. Задать `TELEGRAM_CHANNEL_BOT_TOKEN` в `/opt/rawrter-tg-bot/.env` (вне git; основной `TELEGRAM_BOT_TOKEN` и настройки прокси не меняются) и пересоздать контейнер бота. WebApp новых env-ключей не требует: используются существующие `Support:Bot:Endpoint`/`Support:Bot:AuthToken`; `tg_bot` ходит в `POST /v1/telegram/channel-member` (Bearer `INBOUND_AUTH_TOKEN`).
+5. В `/admin` → Promotions заполнить Telegram Channel Bonus: включить, указать URL канала, `@username` или числовой chat id, сумму и при необходимости снять `admin_only`; сохранить.
+6. Проверить в `/workspace/settings` подходящим пользователем: привязка Telegram, проверка подписки, однократное начисление. Не-участник получает сообщение без начисления; при отказе проверки членства начисление не выполняется (fail-closed).
 
 ### Включение SMTP (Brevo)
 

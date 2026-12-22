@@ -1,7 +1,8 @@
 # AuthService — CLAUDE.md
 
 Учётные записи, выдача сессионных токенов, жизненный цикл API-ключей, email-верификация,
-сброс/смена пароля, инвайты, внешний логин (Google/Yandex; Telegram — только для администраторов). **gRPC-сервер (порт 5001, в контейнере
+сброс/смена пароля, инвайты, внешний логин (Google/Yandex; Telegram-вход — только для
+администраторов, привязка/отвязка Telegram — любому `Active`-аккаунту). **gRPC-сервер (порт 5001, в контейнере
 8080)** + HTTP `/health`. Layered: Domain → Application → Infrastructure. Своей HTTP-API,
 кроме health, нет.
 
@@ -107,11 +108,14 @@ DI-расширения — [AuthServiceExtensions.cs](Application/Extensions/Au
   одной транзакцией. Аналитика `UserVerified` эмитится только на ветке нового аккаунта.
   Для `provider = "telegram"` этот путь **всегда** отклоняется с `telegram_admin_only` и не
   создаёт пользователя или привязку.
-- **Telegram — только администраторы.** Политика проверяется в `ExternalLoginService`:
-  `LoginWithLinkedExternalProviderAsync` (не-Admin → `telegram_admin_only`, disabled →
-  `user_disabled`), `LinkExternalProviderAsync` (не-Admin → `telegram_admin_only`),
-  `UnlinkExternalProviderAsync` (не-Admin → `telegram_admin_only`, disabled → `user_disabled`).
-  Скрытие панели в WebApp — не замена этой проверке: RPC обязаны отклонять не-Admin сами.
+- **Telegram: вход — только администраторы, привязка/отвязка — любому `Active`-аккаунту.**
+  Политика проверяется в `ExternalLoginService`: `LoginWithLinkedExternalProviderAsync`
+  (не-Admin → `telegram_admin_only`, disabled → `user_disabled`).
+  `LinkExternalProviderAsync`/`UnlinkExternalProviderAsync` для Telegram разрешены любому
+  `Active`-аккаунту (используются для бонуса за Telegram-канал в WebApp): не-`Active` →
+  `ValidationFailed`, `Disabled` → `user_disabled`; роль при привязке/отвязке не проверяется.
+  Скрытие панели в WebApp — не замена этой проверке: RPC входа обязаны отклонять не-Admin сами,
+  а legacy-путь с `telegram` отклоняется всегда.
 - `LoginWithLinkedExternalProviderAsync` входит только по уже существующей привязке
   `(provider, provider_sub)`: никогда не создаёт аккаунт и не линкует по email. Возвращает
   `email` и `IsNewUser = false`; сессия `orr_session_*` на 7 дней, как у остальных внешних
@@ -121,7 +125,8 @@ DI-расширения — [AuthServiceExtensions.cs](Application/Extensions/Au
   `+123`, `-1`, `1.0`). Конфликт уникальности `(provider, provider_sub)` не перепривязывает
   чужой аккаунт: своя привязка → `external_login_already_linked`, чужая →
   `external_login_conflict`. `UnlinkExternalProviderAsync` удаляет только привязку,
-  принадлежащую `userId` (`external_login_not_found`, если её нет).
+  принадлежащую `userId` (`external_login_not_found`, если её нет); для Telegram проверяются
+  канонический id и `Active`-статус владельца.
   `ListExternalProvidersAsync` отдаёт все привязки пользователя (WebApp фильтрует
   `provider = "telegram"`).
 
@@ -175,9 +180,10 @@ DI-расширения — [AuthServiceExtensions.cs](Application/Extensions/Au
   и никем не вызывается.
 - `LoginWithLinkedExternalProvider` / `LinkExternalProvider` / `UnlinkExternalProvider` /
   `ListExternalProviders` — аддитивные RPC для Telegram-входа и привязок. S2S-политик у них
-  нет (в AuthService вообще нет `ServiceAuthInterceptor`); admin-only для Telegram обеспечивает
-  `ExternalLoginService`. `ListExternalProviders` не проверяет роль и отдаёт привязки по
-  переданному `user_id` — WebApp передаёт только `User.GetUserId()`.
+  нет (в AuthService вообще нет `ServiceAuthInterceptor`); admin-only для Telegram-входа и
+  ограничение привязки/отвязки статусом `Active` обеспечивает `ExternalLoginService`.
+  `ListExternalProviders` не проверяет роль и отдаёт привязки по переданному `user_id` — WebApp
+  передаёт только `User.GetUserId()`.
 - Из raw-key RPC реально используется только `ListAllNonDeletedApiKeysRaw`
   (ControlPlane, `GrpcRouterControlPlaneService`) и `GetFirstActiveApiKeyRaw` (WebApp,
   `/admin/gatewaytest`, `/admin/nodes`). `ListAllActiveApiKeysRaw` и `ListActiveApiKeyHashes`

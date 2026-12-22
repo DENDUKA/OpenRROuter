@@ -162,7 +162,9 @@ PascalCase-путь файла. Источник истины — директи
   разбирается через `eval`). Виджет и скрытые формы отправляются обычным POST Razor Pages: antiforgery-токен добавляется
   тег-хелпером формы и проверяется автоматически (без токена — 400). Inline-обработчики
   `onOrrTelegramAuth`/`onOrrTelegramLink` живут в разметке страниц и разрешены текущей
-  `script-src 'self' 'unsafe-inline'`.
+  `script-src 'self' 'unsafe-inline'`. Все три виджета (вход, привязка администратора и карточка
+  бонуса) встраиваются без `data-request-access="write"`: бот не запрашивает право писать
+  пользователю, а `data-onauth` получает только публичные поля Telegram для привязки и проверки.
 - **Ограничения.** Нет Telegram-регистрации и автосоздания аккаунта, входа по Telegram для
   не-администраторов и отдельного Telegram-провайдера в cookie-схеме `External` (это не OAuth).
   Привязка/отвязка Telegram в AuthService разрешена любому `Active`-аккаунту (нужна для бонуса за
@@ -202,7 +204,9 @@ query/fragment отбрасываются), `chat_id` (`@username` 5..32 или 
   привязанного Telegram показывается кнопка «Проверить подписку» (`?handler=CheckTelegramChannel`),
   для уже начисленного бонуса — статус без виджета и кнопки. Сумма берётся только из серверных
   настроек; повторное начисление невозможно (Billing идемпотентен). Не-участник получает
-  сообщение без начисления.
+  сообщение без начисления. Однократная привязка Telegram обязательна: без numeric Telegram ID
+  бот не может вызвать `getChatMember` (список участников канала Bot API не отдаёт); виджет при
+  этом не запрашивает `request_access=write`.
 - **Клиент членства.** [`TelegramChannelMembershipClient`](Support/TelegramChannelMembershipClient.cs)
   (`ITelegramChannelMembershipClient`) шлёт `POST {origin(Support:Bot:Endpoint)}/v1/telegram/channel-member`
   с `Authorization: Bearer <Support:Bot:AuthToken>` и JSON `{chatId,userId}`; использует

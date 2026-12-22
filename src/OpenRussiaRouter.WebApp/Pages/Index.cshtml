@@ -133,6 +133,13 @@
                     </div>
                 </li>
             </ol>
+            <div class="quickstart-telegram">
+                <div class="quickstart-telegram-copy">
+                    <div class="quickstart-telegram-title">@Localizer["Home_QuickstartTelegram_Title"]</div>
+                    <p>@Localizer["Home_QuickstartTelegram_Desc"]</p>
+                </div>
+                <a class="btn btn-secondary quickstart-telegram-btn" href="https://t.me/rawrter" target="_blank" rel="noopener noreferrer">@Localizer["Home_QuickstartTelegram_Cta"]</a>
+            </div>
         </div>
     </section>
 
@@ -492,6 +499,19 @@ curl https://api.rawrter.com/v1/chat/completions \
     .quickstart-list li:first-child .quickstart-item { padding-top: 0; }
     .quickstart-list li:last-child .quickstart-link,
     .quickstart-list li:last-child .quickstart-item { padding-bottom: 0; }
+    .quickstart-telegram {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--spacing-md);
+        margin-top: 18px;
+        padding-top: 18px;
+        border-top: 1px solid var(--color-hairline);
+    }
+    .quickstart-telegram-copy { min-width: 0; }
+    .quickstart-telegram-title { margin-bottom: 4px; font-size: 15px; font-weight: 500; }
+    .quickstart-telegram p { margin: 0; font-size: 13px; line-height: 20px; }
+    .quickstart-telegram-btn { flex: 0 0 auto; }
     .quickstart-link:hover {
         color: var(--color-ink);
         text-decoration: none;
@@ -968,6 +988,8 @@ curl https://api.rawrter.com/v1/chat/completions \
         .home-lead { font-size: 16px; line-height: 25px; }
         .cta-row { flex-direction: column; }
         .cta-row .btn { width: 100%; }
+        .quickstart-telegram { flex-direction: column; align-items: stretch; }
+        .quickstart-telegram-btn { width: 100%; }
         .quickstart-panel { padding: 18px; }
         .home-section { padding: 36px 0; }
         .proof-grid { grid-template-columns: 1fr; }

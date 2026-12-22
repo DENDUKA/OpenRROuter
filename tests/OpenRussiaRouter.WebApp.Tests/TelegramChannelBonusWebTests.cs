@@ -39,6 +39,7 @@ public sealed class TelegramChannelBonusWebTests(WebAppFactory factory) : IClass
         body.Should().Contain("https://telegram.org/js/telegram-widget.js?22");
         body.Should().Contain($"data-telegram-login=\"{TelegramBot}\"");
         body.Should().Contain("data-onauth=\"onOrrTelegramChannelLink(user)\"");
+        body.Should().NotContain("data-request-access");
         body.Should().Contain("id=\"telegram-channel-link-form\"");
         body.Should().Contain("action=\"/Workspace/Settings?handler=LinkChannelTelegram\"");
         body.Should().Contain("name=\"TelegramInput.Hash\"");

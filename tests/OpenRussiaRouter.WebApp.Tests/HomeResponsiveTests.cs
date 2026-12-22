@@ -35,5 +35,7 @@ public sealed class HomeResponsiveTests(WebAppFactory factory) : IClassFixture<W
         html.Should().Contain("home-hero");
         html.Should().Contain("class=\"home-section proof-grid\"");
         html.Should().Contain("proof-item");
+        html.Should().Contain("class=\"quickstart-telegram\"");
+        html.Should().Contain("https://t.me/rawrter");
     }
 }

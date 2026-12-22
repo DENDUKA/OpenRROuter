@@ -60,6 +60,7 @@ public sealed class TelegramWebTests(WebAppFactory factory) : IClassFixture<WebA
         body.Should().Contain("data-onauth=\"onOrrTelegramAuth(user)\"");
         body.Should().Contain("id=\"telegram-login-form\"");
         body.Should().Contain("action=\"/Login?handler=Telegram\"");
+        body.Should().NotContain("data-request-access");
         body.Should().Contain("name=\"TelegramInput.Id\"");
         body.Should().Contain("name=\"TelegramInput.AuthDate\"");
         body.Should().Contain("name=\"TelegramInput.Hash\"");
@@ -84,6 +85,7 @@ public sealed class TelegramWebTests(WebAppFactory factory) : IClassFixture<WebA
         body.Should().Contain("https://telegram.org/js/telegram-widget.js?22");
         body.Should().Contain($"data-telegram-login=\"{TelegramBot}\"");
         body.Should().Contain("data-onauth=\"onOrrTelegramLink(user)\"");
+        body.Should().NotContain("data-request-access");
         body.Should().Contain("id=\"telegram-link-form\"");
         body.Should().Contain("action=\"/Workspace/Settings?handler=LinkTelegram\"");
         body.Should().Contain("name=\"TelegramInput.Hash\"");

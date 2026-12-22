@@ -365,7 +365,9 @@ Telegram Login Widget встроен в `/login` (вход) и `/workspace/setti
 (`telegram.org` и `'unsafe-eval'` в `script-src`, `oauth.telegram.org` в `frame-src`
 добавляются только при включённом входе; `'unsafe-eval'` нужен виджету, который разбирает
 `data-onauth` через `eval`). `Telegram:BotToken` — секрет: только env/secret, не в git и не в логах;
-`BotUsername` указывается без `@`.
+`BotUsername` указывается без `@`. Виджет встраивается без `data-request-access="write"`:
+бот не запрашивает право писать пользователю — это касается и входа, и привязки Telegram для
+бонуса за канал.
 
 **Шаги владельца для запуска (прод-предпосылки проверены 2026-12-22, только чтение):**
 

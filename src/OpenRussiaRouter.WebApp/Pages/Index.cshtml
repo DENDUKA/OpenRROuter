@@ -136,7 +136,14 @@
             <div class="quickstart-telegram">
                 <div class="quickstart-telegram-copy">
                     <div class="quickstart-telegram-title">@Localizer["Home_QuickstartTelegram_Title"]</div>
-                    <p>@Localizer["Home_QuickstartTelegram_Desc"]</p>
+                    @if (Model.TelegramChannelBonusInviteActive)
+                    {
+                        <p>@Localizer["Home_QuickstartTelegram_DescBonus", Model.TelegramChannelBonusAmountDisplay]</p>
+                    }
+                    else
+                    {
+                        <p>@Localizer["Home_QuickstartTelegram_Desc"]</p>
+                    }
                 </div>
                 <a class="btn btn-secondary quickstart-telegram-btn" href="https://t.me/rawrter" target="_blank" rel="noopener noreferrer">@Localizer["Home_QuickstartTelegram_Cta"]</a>
             </div>

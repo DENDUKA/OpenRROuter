@@ -149,6 +149,9 @@
   <data name="Home_QuickstartTelegram_Desc" xml:space="preserve">
     <value>News, updates, and special offers — subscribe to stay in the loop.</value>
   </data>
+  <data name="Home_QuickstartTelegram_DescBonus" xml:space="preserve">
+    <value>Subscribe to the Rawrter channel and get ${0} to your balance — verify your subscription in workspace settings.</value>
+  </data>
   <data name="Home_QuickstartTelegram_Cta" xml:space="preserve">
     <value>Subscribe</value>
   </data>

@@ -83,6 +83,39 @@ public sealed class IndexPageTests
         page.FlagshipModels.Should().BeEmpty();
     }
 
+    [Fact]
+    public async Task OnGetAsync_PublicTelegramChannelBonus_ActivatesInviteWithAmountAsync()
+    {
+        var client = new FakeBillingClient([]);
+        client.Settings["promotions.telegram_channel.enabled"] = "True";
+        client.Settings["promotions.telegram_channel.amount_usd"] = "0.40";
+        client.Settings["promotions.telegram_channel.url"] = "https://t.me/rawrter";
+        client.Settings["promotions.telegram_channel.chat_id"] = "@rawrter";
+        client.Settings["promotions.telegram_channel.admin_only"] = "False";
+        var page = CreatePage(client);
+
+        await page.OnGetAsync();
+
+        page.TelegramChannelBonusInviteActive.Should().BeTrue();
+        page.TelegramChannelBonusAmountDisplay.Should().Be("0.40");
+    }
+
+    [Fact]
+    public async Task OnGetAsync_AdminOnlyTelegramChannelBonus_DoesNotActivatePublicInviteAsync()
+    {
+        var client = new FakeBillingClient([]);
+        client.Settings["promotions.telegram_channel.enabled"] = "True";
+        client.Settings["promotions.telegram_channel.amount_usd"] = "0.40";
+        client.Settings["promotions.telegram_channel.url"] = "https://t.me/rawrter";
+        client.Settings["promotions.telegram_channel.chat_id"] = "@rawrter";
+        client.Settings["promotions.telegram_channel.admin_only"] = "True";
+        var page = CreatePage(client);
+
+        await page.OnGetAsync();
+
+        page.TelegramChannelBonusInviteActive.Should().BeFalse();
+    }
+
     private static IndexModel CreatePage(FakeBillingClient client)
     {
         var httpContext = new DefaultHttpContext();
@@ -142,6 +175,8 @@ public sealed class IndexPageTests
         IReadOnlyList<BillingProto.PublicModel> models,
         bool failModelsRequest = false) : BillingGrpc.BillingServiceClient
     {
+        public Dictionary<string, string> Settings { get; } = new(StringComparer.Ordinal);
+
         public override AsyncUnaryCall<BillingProto.ListPublicModelsResponse> ListPublicModelsAsync(
             BillingProto.ListPublicModelsRequest request,
             Metadata? headers = null,
@@ -173,6 +208,20 @@ public sealed class IndexPageTests
             DateTime? deadline = null,
             CancellationToken cancellationToken = default) =>
             UnaryCall(Task.FromResult(new BillingProto.GetPromotionSettingsResponse()));
+
+        public override AsyncUnaryCall<BillingProto.GetPlatformSettingResponse> GetPlatformSettingAsync(
+            BillingProto.GetPlatformSettingRequest request,
+            Metadata? headers = null,
+            DateTime? deadline = null,
+            CancellationToken cancellationToken = default)
+        {
+            var found = Settings.TryGetValue(request.Key, out var value);
+            return UnaryCall(Task.FromResult(new BillingProto.GetPlatformSettingResponse
+            {
+                Found = found,
+                Value = value ?? string.Empty
+            }));
+        }
 
         private static AsyncUnaryCall<T> UnaryCall<T>(Task<T> response) =>
             new(response, Task.FromResult(new Metadata()), () => Status.DefaultSuccess, () => new Metadata(), () => { });

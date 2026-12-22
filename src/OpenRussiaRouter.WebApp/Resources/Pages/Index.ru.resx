@@ -149,6 +149,9 @@
   <data name="Home_QuickstartTelegram_Desc" xml:space="preserve">
     <value>Новости, обновления и специальные предложения — подпишитесь, чтобы не пропустить.</value>
   </data>
+  <data name="Home_QuickstartTelegram_DescBonus" xml:space="preserve">
+    <value>Подпишитесь на канал Rawrter и получите ${0} на баланс — проверьте подписку в настройках кабинета.</value>
+  </data>
   <data name="Home_QuickstartTelegram_Cta" xml:space="preserve">
     <value>Подписаться</value>
   </data>

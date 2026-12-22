@@ -4,6 +4,7 @@ using OpenRussiaRouter.WebApp.Services.Billing;
 using OpenRussiaRouter.WebApp.Services.Auth;
 using OpenRussiaRouter.WebApp.Services.Catalog;
 using OpenRussiaRouter.WebApp.Services.Markup;
+using OpenRussiaRouter.WebApp.Services.Promotions;
 using OpenRussiaRouter.Contracts.Auth;
 using System.Globalization;
 using System.Threading.Tasks;
@@ -31,6 +32,12 @@ public class IndexModel : PageModelBase
     public bool HasPaidTopUp { get; set; }
     public bool FirstTopUpBonusAvailable { get; set; }
 
+    /// <summary>True only when the Telegram channel bonus is enabled, fully configured and public.</summary>
+    public bool TelegramChannelBonusInviteActive { get; private set; }
+    public decimal TelegramChannelBonusAmountUsd { get; private set; } = TelegramChannelBonusSettings.DefaultAmountUsd;
+    public string TelegramChannelBonusAmountDisplay =>
+        TelegramChannelBonusAmountUsd.ToString("0.00", CultureInfo.InvariantCulture);
+
     public IndexModel(
         BillingProvider billingProvider,
         AuthProvider authProvider,
@@ -52,6 +59,11 @@ public class IndexModel : PageModelBase
         var promoTask = _billingProvider.GetPromotionSettingsAsync(ct);
         var modelsTask = _billingProvider.ListPublicModelsAsync(ct);
         var baseUrlTask = _baseUrlResolver.ResolveAsync(Request, ct);
+        var telegramEnabledTask = _billingProvider.GetPlatformSettingAsync(PlatformSettingKeys.PromotionsTelegramChannelEnabled, ct);
+        var telegramAmountTask = _billingProvider.GetPlatformSettingAsync(PlatformSettingKeys.PromotionsTelegramChannelAmountUsd, ct);
+        var telegramUrlTask = _billingProvider.GetPlatformSettingAsync(PlatformSettingKeys.PromotionsTelegramChannelUrl, ct);
+        var telegramChatIdTask = _billingProvider.GetPlatformSettingAsync(PlatformSettingKeys.PromotionsTelegramChannelChatId, ct);
+        var telegramAdminOnlyTask = _billingProvider.GetPlatformSettingAsync(PlatformSettingKeys.PromotionsTelegramChannelAdminOnly, ct);
 
         // Await each with its own error handling
         try { Providers = await providersTask; }
@@ -59,6 +71,45 @@ public class IndexModel : PageModelBase
 
         try { (StartBalanceEnabled, StartBalanceAmountUsd, FirstTopUpEnabled, FirstTopUpPercent) = await promoTask; }
         catch (Exception ex) { _logger.LogWarning(ex, "Failed to load promotion settings for landing page"); }
+
+        try
+        {
+            await Task.WhenAll(
+                telegramEnabledTask,
+                telegramAmountTask,
+                telegramUrlTask,
+                telegramChatIdTask,
+                telegramAdminOnlyTask);
+            var telegramEnabled = bool.TryParse(await telegramEnabledTask, out var enabled) && enabled;
+            var telegramAdminOnly = !bool.TryParse(await telegramAdminOnlyTask, out var adminOnly) || adminOnly;
+            var telegramAmount = decimal.TryParse(
+                await telegramAmountTask,
+                NumberStyles.Number,
+                CultureInfo.InvariantCulture,
+                out var amount)
+                ? amount
+                : TelegramChannelBonusSettings.DefaultAmountUsd;
+
+            if (TelegramChannelBonusSettingsRules.TryNormalize(
+                    telegramEnabled,
+                    telegramAmount,
+                    await telegramUrlTask,
+                    await telegramChatIdTask,
+                    telegramAdminOnly,
+                    out var telegramSettings,
+                    out _) &&
+                telegramSettings.Enabled &&
+                !telegramSettings.AdminOnly &&
+                telegramSettings.IsChannelConfigured)
+            {
+                TelegramChannelBonusInviteActive = true;
+                TelegramChannelBonusAmountUsd = telegramSettings.AmountUsd;
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to load Telegram channel bonus settings for landing page");
+        }
 
         try
         {

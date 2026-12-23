@@ -25,6 +25,8 @@
 
 Запускай `orr-team` из корня текущего репозитория OpenRussiaRouter, открытого как рабочая папка DSH. Отправь одно из поручений и проверь план AgentTeams перед запуском.
 
+Короткая команда `/agent-teams-orr-team <задача>` выбирает тот же профиль, что `/agent-teams --profile orr-team <задача>`. DSH регистрирует её при загрузке плагина AgentTeams.
+
 ```text
 /agent-teams --profile orr-team Проверь отставание текущей релизной ветки форка OmniRoute от апстрима
 /agent-teams --profile orr-team Синхронизируй форк OmniRoute с последним стабильным релизом апстрима
@@ -60,12 +62,12 @@
 
 ## Профиль `orr-marketing`
 
-Маркетинговая команда Rawrter описана отдельным профилем [orr-marketing.profile.yml](orr-marketing.profile.yml): капитан и шесть специалистов (`market-research`, `direct-specialist`, `marketing-analyst`, `b2b-marketer`, `creative`, `marketing-auditor`). Исходные инструкции ролей — в [marketing/](marketing/), команды и ограничения — в [marketing/README.md](../marketing/README.md), методики — в [marketing/playbooks/](../marketing/playbooks/). Профиль `orr-team` не изменяется; DSH-лимит проверяется отдельно для каждого профиля.
+В профиле [orr-marketing](orr-marketing.profile.yml) есть капитан и семь специалистов (`market-research`, `direct-specialist`, `marketing-analyst`, `b2b-marketer`, `lifecycle-marketer`, `creative`, `marketing-auditor`). Исходные инструкции ролей находятся в [marketing/](marketing/), команды и ограничения — в [marketing/README.md](../marketing/README.md), методики — в [marketing/playbooks/](../marketing/playbooks/). DSH проверяет лимит участников отдельно для каждого профиля.
 
 Первый этап — только чтение и подготовка без рекламных расходов: рабочий Директ доступен адаптеру лишь для чтения, изменения согласует владелец через `marketing/tools/approve.ps1`. Общее состояние Codex и DSH — в `%LOCALAPPDATA%\Rawrter\Marketing` (вне Git). Пример запуска:
 
 ```text
-/agent-teams --profile orr-marketing Проверь подключения маркетинга без расходов и запиши результат в общую карточку
+/agent-teams-orr-marketing Проверь подключения маркетинга без расходов и запиши результат в общую карточку
 ```
 
 В Codex вход — навык `$orr-marketing`; роли зарегистрированы в `.codex/agents/*.toml`. Подробности и статус приёмки: [marketing/STATUS.md](../marketing/STATUS.md).

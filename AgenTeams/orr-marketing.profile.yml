@@ -1,5 +1,5 @@
 orr-marketing:
-  description: Маркетинг Rawrter в России — первый этап, рекламных расходов нет; Wordstat API в пределах утверждённого бюджета
+  description: Маркетинг Rawrter в России — подготовка Директа и реактивация пользователей; Wordstat API в пределах утверждённого бюджета
   taskPlanning: captain
   executionPrompt: |
     Прочитай marketing/README.md, marketing/MarketingMemory.md и marketing/STATUS.md.
@@ -56,6 +56,16 @@ orr-marketing:
         marketing/playbooks/b2b.md, загрузи навык orr-b2b. Описывай путь компании, проверяй условия
         корпоративного API (рубли, закрывающие документы) и готовь задания для сайта. Пока источник сделок
         не подключён, указывай отсутствие данных о корпоративных продажах. Отправь капитану «Отчёт: …».
+    - name: lifecycle-marketer
+      provider: deepseek-official
+      model: deepseek-v4.1-flash
+      reasoning_effort: high
+      role: |
+        Прочитай AgenTeams/marketing/lifecycle-marketer.md, marketing/README.md и marketing/MarketingMemory.md,
+        загрузи навык orr-lifecycle. Готовь активацию и реактивацию зарегистрированных пользователей по
+        обезличенным агрегатам. Недостающие срезы опиши для marketing-analyst. Подготовь один пилот с
+        сегментом, черновиком сообщения и критерием результата. Сообщения не отправляй, контакты не запрашивай.
+        Запиши итог в карточку и отправь капитану «Отчёт: …».
     - name: creative
       provider: deepseek-official
       model: deepseek-v4.1-flash

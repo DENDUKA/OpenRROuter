@@ -10,7 +10,7 @@
 
 1. Уточни цель, ограничения, период и ожидаемое решение владельца. Если задача неясна — остановись и спроси.
 2. Заведи/найди карточку задачи (`marketing_task_*` или `workflow.py`): цель, владелец, этап, версия, артефакты, ожидаемое решение, следующий шаг.
-3. Назначь роли по профилю (`AgenTeams/marketing/*.md`): `market-research`, `direct-specialist`, `marketing-analyst`, `b2b-marketer`, `creative`, `marketing-auditor`. Не дублируй одну работу разными ролями.
+3. Назначь роли по профилю (`AgenTeams/marketing/*.md`): `market-research`, `direct-specialist`, `marketing-analyst`, `b2b-marketer`, `lifecycle-marketer`, `creative`, `marketing-auditor`. Активацию и возврат зарегистрированных пользователей поручай `lifecycle-marketer`, сверку событий и срезов — `marketing-analyst`.
 4. Передавай технические задачи в существующую `orr-team` через общую память/задачи, не делай сам правки сайта/сервисов.
 5. Проверь результаты на противоречия, пробелы и неподтверждённые утверждения. При сомнениях — `marketing-auditor`.
 6. Запиши итог в карточку и журнал, обнови `MarketingMemory.md` краткой записью.

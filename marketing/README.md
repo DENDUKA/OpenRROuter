@@ -1,7 +1,8 @@
 # Маркетинг Rawrter — рабочее окружение
 
 Первая версия окружения для команды `orr-marketing` в **Codex** и **DSH**.  
-Регион — Россия. Каналы — Поиск, РСЯ и ретаргетинг Яндекс Директа.  
+Регион — Россия. Направления — Поиск, РСЯ и ретаргетинг Яндекс Директа, активация и реактивация зарегистрированных пользователей.
+
 **Первый этап: подготовка и проверки без рекламных расходов. Активных кампаний, ставок и бюджетов никто не меняет.**
 
 Утверждённый план: [ImplementationPlan.md](ImplementationPlan.md).  
@@ -16,13 +17,17 @@
 
 > `$orr-marketing` Подключи `market-research` и `marketing-analyst`: проверь спрос и сверь цели Метрики за ноябрь–декабрь 2026, запиши результат в общую карточку задачи. Ничего не запускай и не меняй бюджет.
 
-Основная сессия выполняет роль `marketing-lead` (капитан). Профильные роли — `market-research`, `direct-specialist`, `marketing-analyst`, `b2b-marketer`, `creative`, `marketing-auditor`.
+Основная сессия выполняет роль `marketing-lead` (капитан). Профильные роли — `market-research`, `direct-specialist`, `marketing-analyst`, `b2b-marketer`, `lifecycle-marketer`, `creative`, `marketing-auditor`.
 
-**Codex CLI** установлен внутри приложения ChatGPT для Windows (`OpenAI.Codex`, `resources\codex.exe`, проверено v0.179.0-alpha.5.1; вход — ChatGPT). Для запуска из консоли создана устойчивая обёртка `C:\Users\pro\.local\bin\codex.cmd` (+ `codex-locate.ps1`), которая находит актуальную версию пакета `OpenAI.Codex`; `codex --version`, `codex mcp get orr_marketing` (enabled) и `codex exec` проверены вживую. Codex видит проектные skills и 7 субагентов. Лишние глобальные ECC-навыки убраны в архив `%LOCALAPPDATA%\Rawrter\Marketing\backups\skills-trim-2026-12-21\` (325 из `~/.codex/skills`, 328 из `~/.dsh/skills`; исходник `C:\Users\pro\ECC\skills` сохранён, манифест — `skills-trim-manifest.json`); предупреждение о бюджете навыков больше не появляется. Автокомментарии в расписании по умолчанию выключены.
+**Codex CLI** установлен внутри приложения ChatGPT для Windows (`OpenAI.Codex`, `resources\codex.exe`, проверено v0.179.0-alpha.5.1; вход — ChatGPT). Для запуска из консоли создана устойчивая обёртка `C:\Users\pro\.local\bin\codex.cmd` (+ `codex-locate.ps1`), которая находит актуальную версию пакета `OpenAI.Codex`; `codex --version`, `codex mcp get orr_marketing` (enabled) и `codex exec` проверены вживую. Проектные навыки и роли загружаются из репозитория. Лишние глобальные ECC-навыки убраны в архив `%LOCALAPPDATA%\Rawrter\Marketing\backups\skills-trim-2026-12-21\` (325 из `~/.codex/skills`, 328 из `~/.dsh/skills`; исходник `C:\Users\pro\ECC\skills` сохранён, манифест — `skills-trim-manifest.json`); предупреждение о бюджете навыков больше не появляется. Автокомментарии в расписании по умолчанию выключены.
 
 ### DSH
 
-Выберите профиль `orr-marketing` (7 участников: капитан и шесть специалистов) или попросите капитана вести задачу через `/agent-teams --profile orr-marketing`. Профиль `orr-team` не изменён.
+Выберите профиль `orr-marketing` (8 участников: капитан и семь специалистов) или попросите капитана вести задачу через `/agent-teams --profile orr-marketing`. Для реактивации передайте, например, такую задачу:
+
+```text
+/agent-teams-orr-marketing Подключи lifecycle-marketer и marketing-analyst. Подготовь пилот по возврату зарегистрированных пользователей Rawrter: сегменты по обезличенным данным, черновик сообщения и критерий успеха. Запиши результат в общую карточку.
+```
 
 ### Общая карточка задачи
 
@@ -61,6 +66,7 @@ $py = "$env:LOCALAPPDATA\Rawrter\Marketing\venv\Scripts\python.exe"
 | `direct-specialist` | семантика, Поиск, РСЯ, ретаргетинг; локальные черновики и запросы на изменение |
 | `marketing-analyst` | Метрика, биллинг, закупки, атрибуция, конверсия страниц |
 | `b2b-marketer` | путь корпоративного клиента, условия API, заявки/счёта/оплаты |
+| `lifecycle-marketer` | активация и возврат зарегистрированных пользователей, сегменты по обезличенным данным, черновики сообщений и измерение пилота |
 | `creative` | тексты, баннеры, варианты страниц; помечает утверждения, требующие подтверждения |
 | `marketing-auditor` | независимая проверка цифр, источников, лимитов и прав; не запускает рекламу |
 
@@ -68,7 +74,7 @@ $py = "$env:LOCALAPPDATA\Rawrter\Marketing\venv\Scripts\python.exe"
 
 ## Навыки
 
-- Проектные: `orr-marketing`, `orr-wordstat`, `orr-direct`, `orr-metrika`, `orr-economics`, `orr-b2b`, `orr-creative`, `orr-marketing-review` — в `.agents/skills/`.
+- Проектные: `orr-marketing`, `orr-wordstat`, `orr-direct`, `orr-metrika`, `orr-economics`, `orr-b2b`, `orr-lifecycle`, `orr-creative`, `orr-marketing-review` — в `.agents/skills/`.
 - Внешние (закреплены коммитом и лицензией MIT): `analytics`, `attribution`, `conversion-tracking`, `ad-creative`, `copywriting`, `cro` — см. [playbooks/upstream-skills.md](playbooks/upstream-skills.md) и `marketing/tools/vendor/marketingskills.lock.json`.
 - Уже доступные в DSH исследования: `market-research`, `competitive-platform-analysis`.
 

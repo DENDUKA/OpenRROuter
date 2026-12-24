@@ -1,0 +1,1091 @@
+[
+  {
+    "namespace": "databaseSettings",
+    "key": "quotaSnapshots",
+    "value": 90
+  },
+  {
+    "namespace": "discoveryState",
+    "key": "antigravity:0c6683cf-4c03-4c6f-977b-a1dc5478fd33",
+    "value": {
+      "status": "healthy",
+      "cause": null,
+      "at": "2026-12-23T16:43:49.636Z"
+    }
+  },
+  {
+    "namespace": "discoveryState",
+    "key": "antigravity:2ce1deb6-7489-47b0-a896-abdcfca4832c",
+    "value": {
+      "status": "healthy",
+      "cause": null,
+      "at": "2026-12-24T04:43:49.852Z"
+    }
+  },
+  {
+    "namespace": "discoveryState",
+    "key": "codex:f83f56c5-be2c-4f80-8fa0-5a7c2a25f72d",
+    "value": {
+      "status": "healthy",
+      "cause": null,
+      "at": "2026-12-20T21:20:07.810Z"
+    }
+  },
+  {
+    "namespace": "discoveryState",
+    "key": "minimax:f6934940-0aec-423b-9cff-4b394cfd27ec",
+    "value": {
+      "status": "healthy",
+      "cause": null,
+      "at": "2026-12-08T10:20:37.201Z"
+    }
+  },
+  {
+    "namespace": "lkgp",
+    "key": "deepseek-v4-flash:0268c53e-634f-4508-a356-6532380886a6",
+    "value": {
+      "provider": "command-code",
+      "connectionId": "7ba588c2-9c59-4c46-b84d-484750cc119b"
+    }
+  },
+  {
+    "namespace": "lkgp",
+    "key": "deepseek-v4-flash:deepseek-v4-flash-model-1-command-code-deepseek-deepseek-v4-flash-7ba588c2-9c59-4c46-b84d-484750cc119b",
+    "value": {
+      "provider": "command-code",
+      "connectionId": "7ba588c2-9c59-4c46-b84d-484750cc119b"
+    }
+  },
+  {
+    "namespace": "lkgp",
+    "key": "deepseek-v4-pro:b67901c9-e247-4335-a9a2-dd29df84db27",
+    "value": {
+      "provider": "command-code",
+      "connectionId": "7ba588c2-9c59-4c46-b84d-484750cc119b"
+    }
+  },
+  {
+    "namespace": "lkgp",
+    "key": "deepseek-v4-pro:deepseek-v4-pro-model-2-command-code-deepseek-deepseek-v4-pro-7ba588c2-9c59-4c46-b84d-484750cc119b",
+    "value": {
+      "provider": "command-code",
+      "connectionId": "7ba588c2-9c59-4c46-b84d-484750cc119b"
+    }
+  },
+  {
+    "namespace": "lkgp",
+    "key": "deepseek-v4.1-flash:5fa088cf-54df-4bab-a898-cc58842129c2",
+    "value": {
+      "provider": "opencode-go",
+      "connectionId": "1a088862-f398-4d1a-8c07-e04bb3f905bd"
+    }
+  },
+  {
+    "namespace": "lkgp",
+    "key": "deepseek-v4.1-flash:deepseek-v4-1-flash-model-1-opencode-go-deepseek-v4-1-flash-1a088862-f398-4d1a-8c07-e04bb3f905bd",
+    "value": {
+      "provider": "opencode-go",
+      "connectionId": "1a088862-f398-4d1a-8c07-e04bb3f905bd"
+    }
+  },
+  {
+    "namespace": "lkgp",
+    "key": "deepseek-v4.1-flash:deepseek-v4-1-flash-model-2-command-code-deepseek-deepseek-v4-1-flash-7ba588c2-9c59-4c46-b84d-484750cc119b",
+    "value": {
+      "provider": "command-code",
+      "connectionId": "7ba588c2-9c59-4c46-b84d-484750cc119b"
+    }
+  },
+  {
+    "namespace": "lkgp",
+    "key": "gemini-4-carbon:50b3a282-c2ce-463b-b7bc-3fb0757ef721",
+    "value": {
+      "provider": "antigravity",
+      "connectionId": "0c6683cf-4c03-4c6f-977b-a1dc5478fd33"
+    }
+  },
+  {
+    "namespace": "lkgp",
+    "key": "gemini-4-carbon:gemini-4-carbon-model-1-antigravity-gemini-4-carbon-medium-0c6683cf-4c03-4c6f-977b-a1dc5478fd33",
+    "value": {
+      "provider": "antigravity",
+      "connectionId": "0c6683cf-4c03-4c6f-977b-a1dc5478fd33"
+    }
+  },
+  {
+    "namespace": "lkgp",
+    "key": "gemini-4-hydrogen:ffee6aa5-4be7-4dfa-88f7-481ee353df93",
+    "value": {
+      "provider": "antigravity",
+      "connectionId": "0c6683cf-4c03-4c6f-977b-a1dc5478fd33"
+    }
+  },
+  {
+    "namespace": "lkgp",
+    "key": "gemini-4-hydrogen:gemini-4-hydrogen-model-1-antigravity-gemini-4-hydrogen-medium-0c6683cf-4c03-4c6f-977b-a1dc5478fd33",
+    "value": {
+      "provider": "antigravity",
+      "connectionId": "0c6683cf-4c03-4c6f-977b-a1dc5478fd33"
+    }
+  },
+  {
+    "namespace": "lkgp",
+    "key": "gemini-helium:bb4c614b-81bb-4b3e-8b6d-a5c1ec2e4447",
+    "value": {
+      "provider": "antigravity",
+      "connectionId": "0c6683cf-4c03-4c6f-977b-a1dc5478fd33"
+    }
+  },
+  {
+    "namespace": "lkgp",
+    "key": "gemini-helium:gemini-helium-model-1-antigravity-gemini-helium-medium-0c6683cf-4c03-4c6f-977b-a1dc5478fd33",
+    "value": {
+      "provider": "antigravity",
+      "connectionId": "0c6683cf-4c03-4c6f-977b-a1dc5478fd33"
+    }
+  },
+  {
+    "namespace": "lkgp",
+    "key": "gpt-5.6-luna:e5f64b2f-2079-447c-865e-947c82d143f4",
+    "value": {
+      "provider": "codex",
+      "connectionId": "f83f56c5-be2c-4f80-8fa0-5a7c2a25f72d"
+    }
+  },
+  {
+    "namespace": "lkgp",
+    "key": "gpt-5.6-luna:gpt-5-6-luna-model-1-codex-gpt-5-6-luna-f83f56c5-be2c-4f80-8fa0-5a7c2a25f72d",
+    "value": {
+      "provider": "codex",
+      "connectionId": "f83f56c5-be2c-4f80-8fa0-5a7c2a25f72d"
+    }
+  },
+  {
+    "namespace": "lkgp",
+    "key": "gpt-5.6-terra:4e55a049-9f2e-4cd0-842f-bc6437c0408b",
+    "value": {
+      "provider": "codex",
+      "connectionId": "f83f56c5-be2c-4f80-8fa0-5a7c2a25f72d"
+    }
+  },
+  {
+    "namespace": "lkgp",
+    "key": "gpt-5.6-terra:gpt-5-6-terra-model-1-codex-gpt-5-6-terra-f83f56c5-be2c-4f80-8fa0-5a7c2a25f72d",
+    "value": {
+      "provider": "codex",
+      "connectionId": "f83f56c5-be2c-4f80-8fa0-5a7c2a25f72d"
+    }
+  },
+  {
+    "namespace": "providerLimitsCache",
+    "key": "0c6683cf-4c03-4c6f-977b-a1dc5478fd33",
+    "value": {
+      "quotas": {
+        "claude-sonnet-5-5-high": {
+          "used": 0,
+          "total": 1000,
+          "resetAt": "2026-12-23T23:29:52.000Z",
+          "remainingPercentage": 100,
+          "unlimited": false,
+          "fractionReported": true,
+          "quotaSource": "retrieveUserQuota"
+        },
+        "claude-opus-5-5-low": {
+          "used": 0,
+          "total": 1000,
+          "resetAt": "2026-12-23T23:29:52.000Z",
+          "remainingPercentage": 100,
+          "unlimited": false,
+          "fractionReported": true,
+          "quotaSource": "retrieveUserQuota"
+        },
+        "claude-sonnet-5-5-medium": {
+          "used": 0,
+          "total": 1000,
+          "resetAt": "2026-12-23T23:29:52.000Z",
+          "remainingPercentage": 100,
+          "unlimited": false,
+          "fractionReported": true,
+          "quotaSource": "retrieveUserQuota"
+        },
+        "gemini-4-hydrogen-high": {
+          "used": 271,
+          "total": 1000,
+          "resetAt": "2026-12-23T22:28:21.000Z",
+          "remainingPercentage": 72.856814,
+          "unlimited": false,
+          "fractionReported": true,
+          "quotaSource": "retrieveUserQuota"
+        },
+        "gemini-4-carbon-medium": {
+          "used": 271,
+          "total": 1000,
+          "resetAt": "2026-12-23T22:28:21.000Z",
+          "remainingPercentage": 72.856814,
+          "unlimited": false,
+          "fractionReported": true,
+          "quotaSource": "retrieveUserQuota"
+        },
+        "gemini-4-carbon-low": {
+          "used": 271,
+          "total": 1000,
+          "resetAt": "2026-12-23T22:28:21.000Z",
+          "remainingPercentage": 72.856814,
+          "unlimited": false,
+          "fractionReported": true,
+          "quotaSource": "retrieveUserQuota"
+        },
+        "claude-sonnet-5-5-low": {
+          "used": 0,
+          "total": 1000,
+          "resetAt": "2026-12-23T23:29:52.000Z",
+          "remainingPercentage": 100,
+          "unlimited": false,
+          "fractionReported": true,
+          "quotaSource": "retrieveUserQuota"
+        },
+        "gemini-helium-low": {
+          "used": 271,
+          "total": 1000,
+          "resetAt": "2026-12-23T22:28:21.000Z",
+          "remainingPercentage": 72.856814,
+          "unlimited": false,
+          "fractionReported": true,
+          "quotaSource": "retrieveUserQuota"
+        },
+        "claude-opus-5-5-high": {
+          "used": 0,
+          "total": 1000,
+          "resetAt": "2026-12-23T23:29:52.000Z",
+          "remainingPercentage": 100,
+          "unlimited": false,
+          "fractionReported": true,
+          "quotaSource": "retrieveUserQuota"
+        },
+        "claude-opus-5-5-medium": {
+          "used": 0,
+          "total": 1000,
+          "resetAt": "2026-12-23T23:29:52.000Z",
+          "remainingPercentage": 100,
+          "unlimited": false,
+          "fractionReported": true,
+          "quotaSource": "retrieveUserQuota"
+        },
+        "gemini-4-neon-high": {
+          "used": 271,
+          "total": 1000,
+          "resetAt": "2026-12-23T22:28:21.000Z",
+          "remainingPercentage": 72.856814,
+          "unlimited": false,
+          "fractionReported": true,
+          "quotaSource": "retrieveUserQuota"
+        },
+        "gemini-helium-high": {
+          "used": 271,
+          "total": 1000,
+          "resetAt": "2026-12-23T22:28:21.000Z",
+          "remainingPercentage": 72.856814,
+          "unlimited": false,
+          "fractionReported": true,
+          "quotaSource": "retrieveUserQuota"
+        },
+        "gemini-4-neon-low": {
+          "used": 271,
+          "total": 1000,
+          "resetAt": "2026-12-23T22:28:21.000Z",
+          "remainingPercentage": 72.856814,
+          "unlimited": false,
+          "fractionReported": true,
+          "quotaSource": "retrieveUserQuota"
+        },
+        "gemini-4-neon-xhigh": {
+          "used": 271,
+          "total": 1000,
+          "resetAt": "2026-12-23T22:28:21.000Z",
+          "remainingPercentage": 72.856814,
+          "unlimited": false,
+          "fractionReported": true,
+          "quotaSource": "retrieveUserQuota"
+        },
+        "gemini-4-hydrogen-low": {
+          "used": 271,
+          "total": 1000,
+          "resetAt": "2026-12-23T22:28:21.000Z",
+          "remainingPercentage": 72.856814,
+          "unlimited": false,
+          "fractionReported": true,
+          "quotaSource": "retrieveUserQuota"
+        },
+        "gemini-4-neon-medium": {
+          "used": 271,
+          "total": 1000,
+          "resetAt": "2026-12-23T22:28:21.000Z",
+          "remainingPercentage": 72.856814,
+          "unlimited": false,
+          "fractionReported": true,
+          "quotaSource": "retrieveUserQuota"
+        },
+        "gemini-4-hydrogen-medium": {
+          "used": 271,
+          "total": 1000,
+          "resetAt": "2026-12-23T22:28:21.000Z",
+          "remainingPercentage": 72.856814,
+          "unlimited": false,
+          "fractionReported": true,
+          "quotaSource": "retrieveUserQuota"
+        },
+        "gemini-4-carbon-high": {
+          "used": 271,
+          "total": 1000,
+          "resetAt": "2026-12-23T22:28:21.000Z",
+          "remainingPercentage": 72.856814,
+          "unlimited": false,
+          "fractionReported": true,
+          "quotaSource": "retrieveUserQuota"
+        },
+        "gemini-4-hydrogen-xhigh": {
+          "used": 271,
+          "total": 1000,
+          "resetAt": "2026-12-23T22:28:21.000Z",
+          "remainingPercentage": 72.856814,
+          "unlimited": false,
+          "fractionReported": true,
+          "quotaSource": "retrieveUserQuota"
+        },
+        "gemini-helium-medium": {
+          "used": 271,
+          "total": 1000,
+          "resetAt": "2026-12-23T22:28:21.000Z",
+          "remainingPercentage": 72.856814,
+          "unlimited": false,
+          "fractionReported": true,
+          "quotaSource": "retrieveUserQuota"
+        },
+        "gemini_weekly": {
+          "window": "weekly",
+          "quotaGroupId": "gemini",
+          "quotaAggregate": true,
+          "used": 68,
+          "total": 1000,
+          "resetAt": "2026-12-30T14:59:58.000Z",
+          "remainingPercentage": 93.2142,
+          "unlimited": false,
+          "fractionReported": true,
+          "quotaSource": "retrieveUserQuotaSummary"
+        },
+        "gemini_session": {
+          "window": "session",
+          "quotaGroupId": "gemini",
+          "quotaAggregate": true,
+          "used": 271,
+          "total": 1000,
+          "resetAt": "2026-12-23T22:28:21.000Z",
+          "remainingPercentage": 72.856814,
+          "unlimited": false,
+          "fractionReported": true,
+          "quotaSource": "retrieveUserQuotaSummary"
+        },
+        "claude_gpt_weekly": {
+          "window": "weekly",
+          "quotaGroupId": "claude_gpt",
+          "quotaAggregate": true,
+          "used": 501,
+          "total": 1000,
+          "resetAt": "2026-12-26T16:59:38.000Z",
+          "remainingPercentage": 49.925482,
+          "unlimited": false,
+          "fractionReported": true,
+          "quotaSource": "retrieveUserQuotaSummary"
+        },
+        "claude_gpt_session": {
+          "window": "session",
+          "quotaGroupId": "claude_gpt",
+          "quotaAggregate": true,
+          "used": 0,
+          "total": 0,
+          "resetAt": null,
+          "remainingPercentage": 100,
+          "unlimited": true,
+          "fractionReported": true,
+          "quotaSource": "retrieveUserQuotaSummary"
+        }
+      },
+      "plan": "Pro",
+      "message": null,
+      "fetchedAt": "2026-12-23T18:30:09.859Z",
+      "source": "scheduled",
+      "quotaGroups": [
+        {
+          "id": "gemini",
+          "displayName": "Gemini Models",
+          "windows": {
+            "weekly": {
+              "window": "weekly",
+              "quotaGroupId": "gemini",
+              "quotaAggregate": true,
+              "used": 68,
+              "total": 1000,
+              "resetAt": "2026-12-30T14:59:58.000Z",
+              "remainingPercentage": 93.2142,
+              "unlimited": false,
+              "fractionReported": true,
+              "quotaSource": "retrieveUserQuotaSummary"
+            },
+            "session": {
+              "window": "session",
+              "quotaGroupId": "gemini",
+              "quotaAggregate": true,
+              "used": 271,
+              "total": 1000,
+              "resetAt": "2026-12-23T22:28:21.000Z",
+              "remainingPercentage": 72.856814,
+              "unlimited": false,
+              "fractionReported": true,
+              "quotaSource": "retrieveUserQuotaSummary"
+            }
+          },
+          "models": [
+            "gemini-nano-banana-3",
+            "gemini-helium-tiered-high",
+            "gemini-4-hydrogen-high",
+            "gemini-helium-xhigh",
+            "gemini-3-flash",
+            "gemini-3.1-flash-lite",
+            "gemini-helium-low",
+            "gemini-4-neon-high",
+            "gemini-helium-high",
+            "gemini-4-hydrogen-tiered-xhigh",
+            "gemini-4-neon-low",
+            "gemini-3.1-flash-image",
+            "gemini-4-neon-xhigh",
+            "gemini-4-hydrogen-low",
+            "gemini-4-neon-medium",
+            "gemini-4-hydrogen-medium",
+            "gemini-3.5-flash-lite",
+            "gemini-helium-tiered-xhigh",
+            "gemini-3.8-flash-tiered",
+            "gemini-4-hydrogen-xhigh",
+            "gemini-4-hydrogen-sonar",
+            "gemini-4-hydrogen-tiered-high",
+            "gemini-helium-medium"
+          ]
+        },
+        {
+          "id": "claude_gpt",
+          "displayName": "Claude Models",
+          "windows": {
+            "weekly": {
+              "window": "weekly",
+              "quotaGroupId": "claude_gpt",
+              "quotaAggregate": true,
+              "used": 501,
+              "total": 1000,
+              "resetAt": "2026-12-26T16:59:38.000Z",
+              "remainingPercentage": 49.925482,
+              "unlimited": false,
+              "fractionReported": true,
+              "quotaSource": "retrieveUserQuotaSummary"
+            },
+            "session": {
+              "window": "session",
+              "quotaGroupId": "claude_gpt",
+              "quotaAggregate": true,
+              "used": 0,
+              "total": 0,
+              "resetAt": null,
+              "remainingPercentage": 100,
+              "unlimited": true,
+              "fractionReported": true,
+              "quotaSource": "retrieveUserQuotaSummary"
+            }
+          },
+          "models": [
+            "claude-sonnet-5-5-high",
+            "claude-opus-5-5-low",
+            "claude-sonnet-5-5-medium",
+            "claude-sonnet-5-5-low",
+            "claude-opus-5-5-high",
+            "claude-opus-5-5-medium"
+          ]
+        },
+        {
+          "id": "gemini_4_argon",
+          "displayName": "Gemini 4 Argon",
+          "models": [
+            "gemini-4-carbon-medium",
+            "gemini-4-carbon-low",
+            "gemini-4-carbon-high"
+          ],
+          "windows": {
+            "session": {
+              "window": "session",
+              "quotaGroupId": "gemini_4_argon",
+              "quotaAggregate": true,
+              "used": 271,
+              "total": 1000,
+              "resetAt": "2026-12-23T22:28:21.000Z",
+              "remainingPercentage": 72.856814,
+              "unlimited": false,
+              "fractionReported": true,
+              "quotaSource": "synthesizedFromModels"
+            }
+          }
+        }
+      ]
+    }
+  },
+  {
+    "namespace": "providerLimitsCache",
+    "key": "1a088862-f398-4d1a-8c07-e04bb3f905bd",
+    "value": {
+      "quotas": {
+        "session": {
+          "used": 0,
+          "total": 12,
+          "remaining": 12,
+          "remainingPercentage": 100,
+          "resetAt": "2026-12-24T14:08:52.694Z",
+          "unlimited": false,
+          "displayName": "$12 / 5-hour",
+          "currency": "USD"
+        },
+        "weekly": {
+          "used": 5.3999999999999995,
+          "total": 30,
+          "remaining": 24.6,
+          "remainingPercentage": 82,
+          "resetAt": "2026-12-28T00:00:00.000Z",
+          "unlimited": false,
+          "displayName": "$30 / week",
+          "currency": "USD"
+        },
+        "mcp_monthly": {
+          "used": 35.4,
+          "total": 60,
+          "remaining": 24.6,
+          "remainingPercentage": 41,
+          "resetAt": "2027-01-16T09:54:49.000Z",
+          "unlimited": false,
+          "displayName": "$60 / month",
+          "currency": "USD"
+        }
+      },
+      "plan": "OpenCode Go",
+      "message": null,
+      "fetchedAt": "2026-12-24T09:08:52.769Z",
+      "source": "scheduled",
+      "limitReached": false
+    }
+  },
+  {
+    "namespace": "providerLimitsCache",
+    "key": "2ce1deb6-7489-47b0-a896-abdcfca4832c",
+    "value": {
+      "quotas": {
+        "claude-sonnet-5-5-medium": {
+          "used": 0,
+          "total": 1000,
+          "resetAt": "2026-12-24T14:08:57.000Z",
+          "remainingPercentage": 100,
+          "unlimited": false,
+          "fractionReported": true,
+          "quotaSource": "retrieveUserQuota"
+        },
+        "gemini-4-neon-xhigh": {
+          "used": 0,
+          "total": 1000,
+          "resetAt": "2026-12-24T14:08:57.000Z",
+          "remainingPercentage": 100,
+          "unlimited": false,
+          "fractionReported": true,
+          "quotaSource": "retrieveUserQuota"
+        },
+        "claude-opus-5-5-high": {
+          "used": 0,
+          "total": 1000,
+          "resetAt": "2026-12-24T14:08:57.000Z",
+          "remainingPercentage": 100,
+          "unlimited": false,
+          "fractionReported": true,
+          "quotaSource": "retrieveUserQuota"
+        },
+        "gemini-4-carbon-high": {
+          "used": 0,
+          "total": 1000,
+          "resetAt": "2026-12-24T14:08:57.000Z",
+          "remainingPercentage": 100,
+          "unlimited": false,
+          "fractionReported": true,
+          "quotaSource": "retrieveUserQuota"
+        },
+        "claude-opus-5-5-low": {
+          "used": 0,
+          "total": 1000,
+          "resetAt": "2026-12-24T14:08:57.000Z",
+          "remainingPercentage": 100,
+          "unlimited": false,
+          "fractionReported": true,
+          "quotaSource": "retrieveUserQuota"
+        },
+        "gemini-4-carbon-medium": {
+          "used": 0,
+          "total": 1000,
+          "resetAt": "2026-12-24T14:08:57.000Z",
+          "remainingPercentage": 100,
+          "unlimited": false,
+          "fractionReported": true,
+          "quotaSource": "retrieveUserQuota"
+        },
+        "gemini-4-hydrogen-medium": {
+          "used": 0,
+          "total": 1000,
+          "resetAt": "2026-12-24T14:08:57.000Z",
+          "remainingPercentage": 100,
+          "unlimited": false,
+          "fractionReported": true,
+          "quotaSource": "retrieveUserQuota"
+        },
+        "gemini-helium-high": {
+          "used": 0,
+          "total": 1000,
+          "resetAt": "2026-12-24T14:08:57.000Z",
+          "remainingPercentage": 100,
+          "unlimited": false,
+          "fractionReported": true,
+          "quotaSource": "retrieveUserQuota"
+        },
+        "gemini-4-hydrogen-high": {
+          "used": 0,
+          "total": 1000,
+          "resetAt": "2026-12-24T14:08:57.000Z",
+          "remainingPercentage": 100,
+          "unlimited": false,
+          "fractionReported": true,
+          "quotaSource": "retrieveUserQuota"
+        },
+        "gemini-4-carbon-low": {
+          "used": 0,
+          "total": 1000,
+          "resetAt": "2026-12-24T14:08:57.000Z",
+          "remainingPercentage": 100,
+          "unlimited": false,
+          "fractionReported": true,
+          "quotaSource": "retrieveUserQuota"
+        },
+        "gemini-4-hydrogen-xhigh": {
+          "used": 0,
+          "total": 1000,
+          "resetAt": "2026-12-24T14:08:57.000Z",
+          "remainingPercentage": 100,
+          "unlimited": false,
+          "fractionReported": true,
+          "quotaSource": "retrieveUserQuota"
+        },
+        "gemini-helium-medium": {
+          "used": 0,
+          "total": 1000,
+          "resetAt": "2026-12-24T14:08:57.000Z",
+          "remainingPercentage": 100,
+          "unlimited": false,
+          "fractionReported": true,
+          "quotaSource": "retrieveUserQuota"
+        },
+        "gemini-4-neon-low": {
+          "used": 0,
+          "total": 1000,
+          "resetAt": "2026-12-24T14:08:57.000Z",
+          "remainingPercentage": 100,
+          "unlimited": false,
+          "fractionReported": true,
+          "quotaSource": "retrieveUserQuota"
+        },
+        "gemini-4-neon-high": {
+          "used": 0,
+          "total": 1000,
+          "resetAt": "2026-12-24T14:08:57.000Z",
+          "remainingPercentage": 100,
+          "unlimited": false,
+          "fractionReported": true,
+          "quotaSource": "retrieveUserQuota"
+        },
+        "claude-sonnet-5-5-high": {
+          "used": 0,
+          "total": 1000,
+          "resetAt": "2026-12-24T14:08:57.000Z",
+          "remainingPercentage": 100,
+          "unlimited": false,
+          "fractionReported": true,
+          "quotaSource": "retrieveUserQuota"
+        },
+        "claude-sonnet-5-5-low": {
+          "used": 0,
+          "total": 1000,
+          "resetAt": "2026-12-24T14:08:57.000Z",
+          "remainingPercentage": 100,
+          "unlimited": false,
+          "fractionReported": true,
+          "quotaSource": "retrieveUserQuota"
+        },
+        "gemini-4-neon-medium": {
+          "used": 0,
+          "total": 1000,
+          "resetAt": "2026-12-24T14:08:57.000Z",
+          "remainingPercentage": 100,
+          "unlimited": false,
+          "fractionReported": true,
+          "quotaSource": "retrieveUserQuota"
+        },
+        "claude-opus-5-5-medium": {
+          "used": 0,
+          "total": 1000,
+          "resetAt": "2026-12-24T14:08:57.000Z",
+          "remainingPercentage": 100,
+          "unlimited": false,
+          "fractionReported": true,
+          "quotaSource": "retrieveUserQuota"
+        },
+        "gemini-4-hydrogen-low": {
+          "used": 0,
+          "total": 1000,
+          "resetAt": "2026-12-24T14:08:57.000Z",
+          "remainingPercentage": 100,
+          "unlimited": false,
+          "fractionReported": true,
+          "quotaSource": "retrieveUserQuota"
+        },
+        "gemini-helium-low": {
+          "used": 0,
+          "total": 1000,
+          "resetAt": "2026-12-24T14:08:57.000Z",
+          "remainingPercentage": 100,
+          "unlimited": false,
+          "fractionReported": true,
+          "quotaSource": "retrieveUserQuota"
+        },
+        "gemini_weekly": {
+          "window": "weekly",
+          "quotaGroupId": "gemini",
+          "quotaAggregate": true,
+          "used": 226,
+          "total": 1000,
+          "resetAt": "2026-12-27T20:19:47.000Z",
+          "remainingPercentage": 77.4207,
+          "unlimited": false,
+          "fractionReported": true,
+          "quotaSource": "retrieveUserQuotaSummary"
+        },
+        "gemini_session": {
+          "window": "session",
+          "quotaGroupId": "gemini",
+          "quotaAggregate": true,
+          "used": 0,
+          "total": 1000,
+          "resetAt": "2026-12-24T14:08:58.000Z",
+          "remainingPercentage": 100,
+          "unlimited": false,
+          "fractionReported": true,
+          "quotaSource": "retrieveUserQuotaSummary"
+        },
+        "claude_gpt_weekly": {
+          "window": "weekly",
+          "quotaGroupId": "claude_gpt",
+          "quotaAggregate": true,
+          "used": 479,
+          "total": 1000,
+          "resetAt": "2026-12-27T20:17:14.000Z",
+          "remainingPercentage": 52.148944,
+          "unlimited": false,
+          "fractionReported": true,
+          "quotaSource": "retrieveUserQuotaSummary"
+        },
+        "claude_gpt_session": {
+          "window": "session",
+          "quotaGroupId": "claude_gpt",
+          "quotaAggregate": true,
+          "used": 0,
+          "total": 0,
+          "resetAt": null,
+          "remainingPercentage": 100,
+          "unlimited": true,
+          "fractionReported": true,
+          "quotaSource": "retrieveUserQuotaSummary"
+        }
+      },
+      "plan": "Pro",
+      "message": null,
+      "fetchedAt": "2026-12-24T09:08:58.244Z",
+      "source": "scheduled",
+      "quotaGroups": [
+        {
+          "id": "gemini",
+          "displayName": "Gemini Models",
+          "windows": {
+            "weekly": {
+              "window": "weekly",
+              "quotaGroupId": "gemini",
+              "quotaAggregate": true,
+              "used": 226,
+              "total": 1000,
+              "resetAt": "2026-12-27T20:19:47.000Z",
+              "remainingPercentage": 77.4207,
+              "unlimited": false,
+              "fractionReported": true,
+              "quotaSource": "retrieveUserQuotaSummary"
+            },
+            "session": {
+              "window": "session",
+              "quotaGroupId": "gemini",
+              "quotaAggregate": true,
+              "used": 0,
+              "total": 1000,
+              "resetAt": "2026-12-24T14:08:58.000Z",
+              "remainingPercentage": 100,
+              "unlimited": false,
+              "fractionReported": true,
+              "quotaSource": "retrieveUserQuotaSummary"
+            }
+          },
+          "models": [
+            "gemini-4-neon-xhigh",
+            "gemini-4-hydrogen-tiered-xhigh",
+            "gemini-4-hydrogen-sonar",
+            "gemini-3.5-flash-lite",
+            "gemini-4-hydrogen-medium",
+            "gemini-helium-high",
+            "gemini-helium-tiered-high",
+            "gemini-4-hydrogen-high",
+            "gemini-4-hydrogen-xhigh",
+            "gemini-3.1-flash-image",
+            "gemini-helium-medium",
+            "gemini-3.8-flash-tiered",
+            "gemini-3-flash",
+            "gemini-nano-banana-3",
+            "gemini-4-neon-low",
+            "gemini-3.1-flash-lite",
+            "gemini-4-neon-high",
+            "gemini-4-hydrogen-tiered-high",
+            "gemini-helium-xhigh",
+            "gemini-helium-tiered-xhigh",
+            "gemini-4-neon-medium",
+            "gemini-4-hydrogen-low",
+            "gemini-helium-low"
+          ]
+        },
+        {
+          "id": "claude_gpt",
+          "displayName": "Claude Models",
+          "windows": {
+            "weekly": {
+              "window": "weekly",
+              "quotaGroupId": "claude_gpt",
+              "quotaAggregate": true,
+              "used": 479,
+              "total": 1000,
+              "resetAt": "2026-12-27T20:17:14.000Z",
+              "remainingPercentage": 52.148944,
+              "unlimited": false,
+              "fractionReported": true,
+              "quotaSource": "retrieveUserQuotaSummary"
+            },
+            "session": {
+              "window": "session",
+              "quotaGroupId": "claude_gpt",
+              "quotaAggregate": true,
+              "used": 0,
+              "total": 0,
+              "resetAt": null,
+              "remainingPercentage": 100,
+              "unlimited": true,
+              "fractionReported": true,
+              "quotaSource": "retrieveUserQuotaSummary"
+            }
+          },
+          "models": [
+            "claude-sonnet-5-5-medium",
+            "claude-opus-5-5-high",
+            "claude-opus-5-5-low",
+            "claude-sonnet-5-5-high",
+            "claude-sonnet-5-5-low",
+            "claude-opus-5-5-medium"
+          ]
+        },
+        {
+          "id": "gemini_4_argon",
+          "displayName": "Gemini 4 Argon",
+          "models": [
+            "gemini-4-carbon-high",
+            "gemini-4-carbon-medium",
+            "gemini-4-carbon-low"
+          ],
+          "windows": {
+            "session": {
+              "window": "session",
+              "quotaGroupId": "gemini_4_argon",
+              "quotaAggregate": true,
+              "used": 0,
+              "total": 1000,
+              "resetAt": "2026-12-24T14:08:57.000Z",
+              "remainingPercentage": 100,
+              "unlimited": false,
+              "fractionReported": true,
+              "quotaSource": "synthesizedFromModels"
+            }
+          }
+        }
+      ]
+    }
+  },
+  {
+    "namespace": "providerLimitsCache",
+    "key": "7ba588c2-9c59-4c46-b84d-484750cc119b",
+    "value": {
+      "quotas": {
+        "five_hour": {
+          "used": 0.3037793304,
+          "total": 14,
+          "remaining": 13.6962206696,
+          "remainingPercentage": 97.83014764,
+          "resetAt": "2026-12-24T12:04:49.039Z",
+          "unlimited": false,
+          "currency": "USD",
+          "displayName": "5-hour window"
+        },
+        "weekly": {
+          "used": 18.182400719,
+          "total": 35,
+          "remaining": 16.817599281,
+          "remainingPercentage": 48.05028366,
+          "resetAt": "2026-12-25T11:35:30.905Z",
+          "unlimited": false,
+          "currency": "USD",
+          "displayName": "Weekly window"
+        },
+        "credits": {
+          "used": 53.1884331258,
+          "total": 70,
+          "remaining": 16.8115668742,
+          "remainingPercentage": 24,
+          "resetAt": "2027-01-11T11:01:12.000Z",
+          "unlimited": false,
+          "currency": "USD",
+          "displayName": "Credits",
+          "grantedBalance": 16.8115668742,
+          "toppedUpBalance": 0
+        }
+      },
+      "plan": "Command Code · GOAT",
+      "message": null,
+      "fetchedAt": "2026-12-24T09:08:53.915Z",
+      "source": "scheduled"
+    }
+  },
+  {
+    "namespace": "providerLimitsCache",
+    "key": "f6934940-0aec-423b-9cff-4b394cfd27ec",
+    "value": {
+      "quotas": {
+        "session (5h)": {
+          "used": 0,
+          "total": 100,
+          "remaining": 100,
+          "remainingPercentage": 100,
+          "resetAt": "2026-12-24T14:08:52.727Z",
+          "unlimited": false
+        },
+        "weekly (7d)": {
+          "used": 99,
+          "total": 100,
+          "remaining": 1,
+          "remainingPercentage": 1,
+          "resetAt": "2026-12-30T16:48:54.551Z",
+          "unlimited": false
+        }
+      },
+      "plan": "Coding Plan",
+      "message": null,
+      "fetchedAt": "2026-12-24T09:08:52.737Z",
+      "source": "scheduled"
+    }
+  },
+  {
+    "namespace": "providerLimitsCache",
+    "key": "f83f56c5-be2c-4f80-8fa0-5a7c2a25f72d",
+    "value": {
+      "quotas": {
+        "unknown_primary": {
+          "used": 0,
+          "total": 100,
+          "remaining": 100,
+          "resetAt": "2027-01-18T16:36:40.000Z",
+          "unlimited": false,
+          "windowSeconds": 2592000,
+          "displayName": "Monthly"
+        }
+      },
+      "limitReached": false,
+      "bankedResetCredits": 0,
+      "paidCredits": {
+        "hasCredits": false,
+        "unlimited": false,
+        "overageLimitReached": false,
+        "balance": null
+      },
+      "plan": "free",
+      "message": null,
+      "fetchedAt": "2026-12-24T09:08:53.915Z",
+      "source": "scheduled"
+    }
+  },
+  {
+    "namespace": "proxyConfig",
+    "key": "providers",
+    "value": {}
+  },
+  {
+    "namespace": "settings",
+    "key": "cliCompatProviders",
+    "value": [
+      "antigravity"
+    ]
+  },
+  {
+    "namespace": "settings",
+    "key": "cliproxyapi_fallback_enabled",
+    "value": false
+  },
+  {
+    "namespace": "settings",
+    "key": "provider_limits_auto_sync_last_attempt",
+    "value": {
+      "7ba588c2-9c59-4c46-b84d-484750cc119b": 1798103332374,
+      "f83f56c5-be2c-4f80-8fa0-5a7c2a25f72d": 1798103332374,
+      "f6934940-0aec-423b-9cff-4b394cfd27ec": 1798103332374,
+      "1a088862-f398-4d1a-8c07-e04bb3f905bd": 1798103332374,
+      "2ce1deb6-7489-47b0-a896-abdcfca4832c": 1798103332374
+    }
+  },
+  {
+    "namespace": "settings",
+    "key": "provider_limits_auto_sync_last_run",
+    "value": "2026-12-24T09:08:58.249Z"
+  },
+  {
+    "namespace": "settings",
+    "key": "quotaVisibility",
+    "value": {
+      "7ba588c2-9c59-4c46-b84d-484750cc119b": {
+        "hidden": []
+      }
+    }
+  },
+  {
+    "namespace": "settings",
+    "key": "requireLogin",
+    "value": true
+  },
+  {
+    "namespace": "settings",
+    "key": "setupComplete",
+    "value": true
+  }
+]

@@ -1,0 +1,107 @@
+[
+  {
+    "provider": "antigravity",
+    "model_id": "gemini-4-carbon-medium",
+    "override_key": "reasoning_efforts",
+    "override_value": "[\"low\",\"medium\",\"high\"]",
+    "refreshed_at": "2026-12-19 16:00:56"
+  },
+  {
+    "provider": "antigravity",
+    "model_id": "gemini-4-hydrogen-medium",
+    "override_key": "reasoning_efforts",
+    "override_value": "[\"low\",\"medium\",\"high\"]",
+    "refreshed_at": "2026-12-19 16:00:56"
+  },
+  {
+    "provider": "antigravity",
+    "model_id": "gemini-4-neon-medium",
+    "override_key": "reasoning_efforts",
+    "override_value": "[\"low\",\"medium\",\"high\"]",
+    "refreshed_at": "2026-12-19 16:00:56"
+  },
+  {
+    "provider": "antigravity",
+    "model_id": "gemini-helium-medium",
+    "override_key": "reasoning_efforts",
+    "override_value": "[\"low\",\"medium\",\"high\"]",
+    "refreshed_at": "2026-12-20 12:00:19"
+  },
+  {
+    "provider": "codex",
+    "model_id": "gpt-5.6-luna",
+    "override_key": "reasoning_efforts",
+    "override_value": "[\"low\",\"medium\",\"high\",\"xhigh\",\"max\"]",
+    "refreshed_at": "2026-12-19 16:44:29"
+  },
+  {
+    "provider": "codex",
+    "model_id": "gpt-5.6-terra",
+    "override_key": "reasoning_efforts",
+    "override_value": "[\"low\",\"medium\",\"high\",\"xhigh\",\"max\",\"ultra\"]",
+    "refreshed_at": "2026-12-19 16:44:29"
+  },
+  {
+    "provider": "command-code",
+    "model_id": "deepseek/deepseek-v4-flash",
+    "override_key": "reasoning_efforts",
+    "override_value": "[\"low\",\"high\",\"max\"]",
+    "refreshed_at": "2026-12-19 18:17:54"
+  },
+  {
+    "provider": "command-code",
+    "model_id": "deepseek/deepseek-v4-flash",
+    "override_key": "vision",
+    "override_value": "true",
+    "refreshed_at": "2026-12-20 21:08:12"
+  },
+  {
+    "provider": "command-code",
+    "model_id": "deepseek/deepseek-v4-pro",
+    "override_key": "reasoning_efforts",
+    "override_value": "[\"low\",\"high\",\"max\"]",
+    "refreshed_at": "2026-12-19 17:13:06"
+  },
+  {
+    "provider": "command-code",
+    "model_id": "deepseek/deepseek-v4-pro",
+    "override_key": "vision",
+    "override_value": "false",
+    "refreshed_at": "2026-12-20 21:08:12"
+  },
+  {
+    "provider": "command-code",
+    "model_id": "deepseek/deepseek-v4.1-flash",
+    "override_key": "reasoning_efforts",
+    "override_value": "[\"low\",\"high\",\"max\"]",
+    "refreshed_at": "2026-12-19 16:44:29"
+  },
+  {
+    "provider": "command-code",
+    "model_id": "deepseek/deepseek-v4.1-flash",
+    "override_key": "vision",
+    "override_value": "true",
+    "refreshed_at": "2026-12-20 21:08:12"
+  },
+  {
+    "provider": "opencode-go",
+    "model_id": "deepseek-v4-flash",
+    "override_key": "reasoning_efforts",
+    "override_value": "[\"low\",\"high\",\"max\"]",
+    "refreshed_at": "2026-12-19 18:17:54"
+  },
+  {
+    "provider": "opencode-go",
+    "model_id": "deepseek-v4-pro",
+    "override_key": "reasoning_efforts",
+    "override_value": "[\"low\",\"high\",\"max\"]",
+    "refreshed_at": "2026-12-19 17:13:06"
+  },
+  {
+    "provider": "opencode-go",
+    "model_id": "deepseek-v4-pro",
+    "override_key": "vision",
+    "override_value": "false",
+    "refreshed_at": "2026-12-20 21:10:42"
+  }
+]

@@ -1,0 +1,44 @@
+[
+  {
+    "provider": "antigravity",
+    "model_id": "gemini-helium-high",
+    "real_context": 1048576,
+    "source": "auto:discovery",
+    "refreshed_at": "2026-12-18 15:45:41"
+  },
+  {
+    "provider": "antigravity",
+    "model_id": "gemini-helium-low",
+    "real_context": 1048576,
+    "source": "auto:discovery",
+    "refreshed_at": "2026-12-18 15:45:41"
+  },
+  {
+    "provider": "antigravity",
+    "model_id": "gemini-helium-medium",
+    "real_context": 1048576,
+    "source": "auto:discovery",
+    "refreshed_at": "2026-12-18 15:45:41"
+  },
+  {
+    "provider": "codex",
+    "model_id": "codex-auto-review",
+    "real_context": 872000,
+    "source": "auto:discovery",
+    "refreshed_at": "2026-12-20 21:20:12"
+  },
+  {
+    "provider": "codex",
+    "model_id": "gpt-reserve",
+    "real_context": 872000,
+    "source": "auto:discovery",
+    "refreshed_at": "2026-12-20 21:20:12"
+  },
+  {
+    "provider": "minimax",
+    "model_id": "MiniMax-M4",
+    "real_context": 1000000,
+    "source": "manual",
+    "refreshed_at": "2026-12-09 11:52:25"
+  }
+]

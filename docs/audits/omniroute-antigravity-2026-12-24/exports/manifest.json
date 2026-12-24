@@ -1,0 +1,156 @@
+{
+  "capture_utc": "2026-12-24T10:12:34Z",
+  "exports_generated_utc": "2026-12-24T10:15:00Z",
+  "files": [
+    {
+      "file": "api_keys.csv",
+      "bytes": 195324,
+      "sha256": "454edc0503ab5a4999d77538190dfc9ac17c9369d81540f74e82d3cee13b55c9"
+    },
+    {
+      "file": "audit_log.csv",
+      "bytes": 704898,
+      "sha256": "5f40f78ba605570cceef1a703f1a6842c1c92fa2fbbe821839ec3e92490b8b34"
+    },
+    {
+      "file": "call_logs.csv",
+      "bytes": 11707595,
+      "sha256": "203e8fe83fcf0176b0a11b0985f268befba9098fe48b91a63806285b08dd2221"
+    },
+    {
+      "file": "combos.json",
+      "bytes": 27777,
+      "sha256": "66955eec1ffd9f5eee706e1b804218bcc71daaba76e3eed3ec3fceb2d361defa"
+    },
+    {
+      "file": "connections.json",
+      "bytes": 11802,
+      "sha256": "f1e5d02e5ec86c2adca71fffc054c4f8c17684280f6ae2371416ada1c76a9b3d"
+    },
+    {
+      "file": "export_summary.json",
+      "bytes": 12041,
+      "sha256": "fd256c50c1a0c6a357fed314e79586c7cc01726b5f535cd83880cd08fd567e3c"
+    },
+    {
+      "file": "incident_antigravity_audit_log.csv",
+      "bytes": 55494,
+      "sha256": "7b0e468f1a948a89187da9be483bf3ee12b2101ca6ccb038445cf07b78774636"
+    },
+    {
+      "file": "incident_antigravity_call_logs.csv",
+      "bytes": 234284,
+      "sha256": "7d77d8e9f7f3b3d51d6f68c2126d0f898ee6f676296373d2cb67d5cd7919d70a"
+    },
+    {
+      "file": "incident_antigravity_proxy_logs.csv",
+      "bytes": 221143,
+      "sha256": "80054307436eed2c37a473e78ef03d6076a53dbb75780ebe4b7f34acf078f186"
+    },
+    {
+      "file": "incident_antigravity_quota_snapshots.csv",
+      "bytes": 1456710,
+      "sha256": "d258a68e8c37cafaf0bb4ce33adfd6e803b461bc1d250f70d8954662ffccf039"
+    },
+    {
+      "file": "job_runs.csv",
+      "bytes": 5181389,
+      "sha256": "92223543b8d293145d7e39f6cdac2c043072cb43802b64004fd3de12ca0fe13d"
+    },
+    {
+      "file": "jobs.csv",
+      "bytes": 480,
+      "sha256": "edb259bdd409ea7926afe708e2825c186cf91d54bc80d5a5e0253c9c3ddf68d6"
+    },
+    {
+      "file": "key_value_keys.csv",
+      "bytes": 356750,
+      "sha256": "2501576d17b529386eb0d4986e3960c83f57f35a8296529bd83d99892c390488"
+    },
+    {
+      "file": "model_capability_overrides.json",
+      "bytes": 3169,
+      "sha256": "8ded7669eec2eb9d79175e0db9bd98032cf779a7e1c30d2cc940497edd707001"
+    },
+    {
+      "file": "model_context_overrides.json",
+      "bytes": 1047,
+      "sha256": "271128ea90f90f5ad44a329490cdfae27578545d915a61d3a8bb5ab4954064d0"
+    },
+    {
+      "file": "provider_quota_reset_events.csv",
+      "bytes": 1693,
+      "sha256": "9ef09adc3e8334a4a6b3c7cd70b0f3393a957fd929fec929ee36e127d4585cb5"
+    },
+    {
+      "file": "proxy_assignments.csv",
+      "bytes": 306,
+      "sha256": "e86ee17723d896b16e57d12b8cf2bc428c0386c442c270e56cc9e6d9fa929e44"
+    },
+    {
+      "file": "proxy_logs.csv",
+      "bytes": 2286802,
+      "sha256": "9e2bf9e272bdb9c87122222f208a54884e9928fe50a70b5d7903286dc59c3ca9"
+    },
+    {
+      "file": "proxy_registry.csv",
+      "bytes": 1564,
+      "sha256": "8d9f5238071501d526ff29b47112f76c4ee6352d1925268f431f93426c6b0c72"
+    },
+    {
+      "file": "quota_snapshots.csv",
+      "bytes": 1894625,
+      "sha256": "feda0cffeb1c4aacc823669d7a316c156ca48be65af56348aa6ef6b1fc6ddd75"
+    },
+    {
+      "file": "reasoning_routing_rules.json",
+      "bytes": 1402,
+      "sha256": "1e348d7983a721c449b00a410f88d4f7d0d23de7756b12a97b2f7b087f8a9915"
+    },
+    {
+      "file": "request_cost_ledger.csv",
+      "bytes": 2445016,
+      "sha256": "343791432de4e2ac39e0171ab5fd28e0a467bf0a2d305fa05614b386a957f185"
+    },
+    {
+      "file": "schema.sql",
+      "bytes": 148639,
+      "sha256": "eba3630aaa474d0ae8fcd99074bdbc035c06e2adf76525fe9f32718a81f950ca"
+    },
+    {
+      "file": "selected_settings.json",
+      "bytes": 33347,
+      "sha256": "9b711ed0550b591f29adab9488dd09b9b548cf73fff853b899967b6c4e863f34"
+    },
+    {
+      "file": "server-raw-README.txt",
+      "bytes": 284,
+      "sha256": "2ede6dbb6af77d27c19b74075b07e12fc77493300cfaf1d19dc3253cbc517674"
+    },
+    {
+      "file": "server-raw-SHA256SUMS.txt",
+      "bytes": 513,
+      "sha256": "ade4607a0f9d0646329708a3b5be1be4cdf4d79c7e2ed0cddfea2ddc62c17e94"
+    },
+    {
+      "file": "session_model_history.csv",
+      "bytes": 264335,
+      "sha256": "8f5a336c8e26fc72ff2efb90b463183760c9fd7451d6ce4adc5d573755fa54bf"
+    },
+    {
+      "file": "table_counts.csv",
+      "bytes": 3654,
+      "sha256": "593767293be9b0c49276175f6ca2eb9c3eef34ba0a8033bd8c7379aac0eb8d13"
+    },
+    {
+      "file": "upstream_proxy_config.json",
+      "bytes": 1340,
+      "sha256": "3ac8fa3d11cc3ae79862ddaad72a664f629b8f08d5e8cb0109c5c8face6f2ea2"
+    },
+    {
+      "file": "usage_history.csv",
+      "bytes": 8225026,
+      "sha256": "24b543f7433cec34abe22091c0808a652093a65b20bc6b5a531d247eee14be07"
+    }
+  ]
+}

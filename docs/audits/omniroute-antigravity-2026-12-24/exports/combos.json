@@ -1,0 +1,797 @@
+[
+  {
+    "id": "0268c53e-634f-4508-a356-6532380886a6",
+    "name": "deepseek-v4-flash",
+    "data": {
+      "name": "deepseek-v4-flash",
+      "displayName": "deepseek-v4-flash",
+      "models": [
+        {
+          "id": "deepseek-v4-flash-model-1-command-code-deepseek-deepseek-v4-flash-7ba588c2-9c59-4c46-b84d-484750cc119b",
+          "kind": "model",
+          "model": "command-code/deepseek/deepseek-v4-flash",
+          "providerId": "command-code",
+          "connectionId": "7ba588c2-9c59-4c46-b84d-484750cc119b",
+          "weight": 0,
+          "label": "Command Code DENDUKA GIT"
+        },
+        {
+          "id": "deepseek-v4-flash-model-2-opencode-go-deepseek-v4-flash-1a088862-f398-4d1a-8c07-e04bb3f905bd",
+          "kind": "model",
+          "model": "opencode-go/deepseek-v4-flash",
+          "providerId": "opencode-go",
+          "connectionId": "1a088862-f398-4d1a-8c07-e04bb3f905bd",
+          "weight": 0,
+          "label": "OpenCodeGo deniszotkinn"
+        }
+      ],
+      "strategy": "priority",
+      "config": {
+        "maxRetries": 1,
+        "retryDelayMs": 2000,
+        "fallbackDelayMs": 0,
+        "handoffThreshold": 0.85,
+        "handoffModel": "",
+        "maxMessagesForSummary": 30,
+        "maxComboDepth": 3,
+        "trackMetrics": true,
+        "reasoningTokenBufferEnabled": "<REDACTED>",
+        "zeroLatencyOptimizationsEnabled": false
+      },
+      "routes": {
+        "chat": {
+          "models": [
+            {
+              "id": "deepseek-v4-flash-model-1-command-code-deepseek-deepseek-v4-flash-7ba588c2-9c59-4c46-b84d-484750cc119b",
+              "kind": "model",
+              "model": "command-code/deepseek/deepseek-v4-flash",
+              "providerId": "command-code",
+              "connectionId": "7ba588c2-9c59-4c46-b84d-484750cc119b",
+              "weight": 0,
+              "label": "Command Code DENDUKA GIT"
+            },
+            {
+              "id": "deepseek-v4-flash-model-2-opencode-go-deepseek-v4-flash-1a088862-f398-4d1a-8c07-e04bb3f905bd",
+              "kind": "model",
+              "model": "opencode-go/deepseek-v4-flash",
+              "providerId": "opencode-go",
+              "connectionId": "1a088862-f398-4d1a-8c07-e04bb3f905bd",
+              "weight": 0,
+              "label": "OpenCodeGo deniszotkinn"
+            }
+          ],
+          "strategy": "priority",
+          "config": {
+            "maxRetries": 1,
+            "retryDelayMs": 2000,
+            "fallbackDelayMs": 0,
+            "handoffThreshold": 0.85,
+            "handoffModel": "",
+            "maxMessagesForSummary": 30,
+            "maxComboDepth": 3,
+            "trackMetrics": true,
+            "reasoningTokenBufferEnabled": "<REDACTED>",
+            "zeroLatencyOptimizationsEnabled": false
+          }
+        }
+      },
+      "id": "0268c53e-634f-4508-a356-6532380886a6",
+      "isHidden": false,
+      "sortOrder": 8,
+      "createdAt": "2026-12-19T18:18:20.348Z",
+      "updatedAt": "2026-12-19T18:18:20.348Z",
+      "version": 2
+    },
+    "updated_at": "2026-12-19T18:18:20.348Z"
+  },
+  {
+    "id": "b67901c9-e247-4335-a9a2-dd29df84db27",
+    "name": "deepseek-v4-pro",
+    "data": {
+      "name": "deepseek-v4-pro",
+      "models": [
+        {
+          "id": "deepseek-v4-pro-model-1-opencode-go-deepseek-v4-pro-1a088862-f398-4d1a-8c07-e04bb3f905bd",
+          "kind": "model",
+          "model": "opencode-go/deepseek-v4-pro",
+          "providerId": "opencode-go",
+          "connectionId": "1a088862-f398-4d1a-8c07-e04bb3f905bd",
+          "weight": 0,
+          "label": "OpenCodeGo deniszotkinn"
+        },
+        {
+          "id": "deepseek-v4-pro-model-2-command-code-deepseek-deepseek-v4-pro-7ba588c2-9c59-4c46-b84d-484750cc119b",
+          "kind": "model",
+          "model": "command-code/deepseek/deepseek-v4-pro",
+          "providerId": "command-code",
+          "connectionId": "7ba588c2-9c59-4c46-b84d-484750cc119b",
+          "weight": 0,
+          "label": "Command Code DENDUKA GIT"
+        }
+      ],
+      "strategy": "priority",
+      "config": {
+        "maxRetries": 1,
+        "retryDelayMs": 2000,
+        "fallbackDelayMs": 0,
+        "handoffThreshold": 0.85,
+        "handoffModel": "",
+        "maxMessagesForSummary": 30,
+        "maxComboDepth": 3,
+        "trackMetrics": true,
+        "reasoningTokenBufferEnabled": "<REDACTED>",
+        "zeroLatencyOptimizationsEnabled": false
+      },
+      "routes": {
+        "chat": {
+          "models": [
+            {
+              "id": "deepseek-v4-pro-model-1-opencode-go-deepseek-v4-pro-1a088862-f398-4d1a-8c07-e04bb3f905bd",
+              "kind": "model",
+              "model": "opencode-go/deepseek-v4-pro",
+              "providerId": "opencode-go",
+              "connectionId": "1a088862-f398-4d1a-8c07-e04bb3f905bd",
+              "weight": 0,
+              "label": "OpenCodeGo deniszotkinn"
+            },
+            {
+              "id": "deepseek-v4-pro-model-2-command-code-deepseek-deepseek-v4-pro-7ba588c2-9c59-4c46-b84d-484750cc119b",
+              "kind": "model",
+              "model": "command-code/deepseek/deepseek-v4-pro",
+              "providerId": "command-code",
+              "connectionId": "7ba588c2-9c59-4c46-b84d-484750cc119b",
+              "weight": 0,
+              "label": "Command Code DENDUKA GIT"
+            }
+          ],
+          "strategy": "priority",
+          "config": {
+            "maxRetries": 1,
+            "retryDelayMs": 2000,
+            "fallbackDelayMs": 0,
+            "handoffThreshold": 0.85,
+            "handoffModel": "",
+            "maxMessagesForSummary": 30,
+            "maxComboDepth": 3,
+            "trackMetrics": true,
+            "reasoningTokenBufferEnabled": "<REDACTED>",
+            "zeroLatencyOptimizationsEnabled": false
+          }
+        }
+      },
+      "id": "b67901c9-e247-4335-a9a2-dd29df84db27",
+      "isHidden": false,
+      "sortOrder": 2,
+      "createdAt": "2026-12-17T17:26:37.746Z",
+      "updatedAt": "2026-12-19T17:13:27.037Z",
+      "version": 2
+    },
+    "updated_at": "2026-12-19T17:13:27.037Z"
+  },
+  {
+    "id": "5fa088cf-54df-4bab-a898-cc58842129c2",
+    "name": "deepseek-v4.1-flash",
+    "data": {
+      "name": "deepseek-v4.1-flash",
+      "models": [
+        {
+          "id": "deepseek-v4-1-flash-model-1-opencode-go-deepseek-v4-1-flash-1a088862-f398-4d1a-8c07-e04bb3f905bd",
+          "kind": "model",
+          "model": "opencode-go/deepseek-v4.1-flash",
+          "providerId": "opencode-go",
+          "connectionId": "1a088862-f398-4d1a-8c07-e04bb3f905bd",
+          "weight": 0,
+          "label": "OpenCodeGo deniszotkinn"
+        },
+        {
+          "id": "deepseek-v4-1-flash-model-2-command-code-deepseek-deepseek-v4-1-flash-7ba588c2-9c59-4c46-b84d-484750cc119b",
+          "kind": "model",
+          "model": "command-code/deepseek/deepseek-v4.1-flash",
+          "providerId": "command-code",
+          "connectionId": "7ba588c2-9c59-4c46-b84d-484750cc119b",
+          "weight": 0,
+          "label": "Command Code DENDUKA GIT"
+        }
+      ],
+      "strategy": "priority",
+      "config": {
+        "maxRetries": 1,
+        "retryDelayMs": 2000,
+        "fallbackDelayMs": 0,
+        "handoffThreshold": 0.85,
+        "handoffModel": "",
+        "maxMessagesForSummary": 30,
+        "maxComboDepth": 3,
+        "trackMetrics": true,
+        "reasoningTokenBufferEnabled": "<REDACTED>",
+        "zeroLatencyOptimizationsEnabled": false
+      },
+      "routes": {
+        "chat": {
+          "models": [
+            {
+              "id": "deepseek-v4-1-flash-model-1-opencode-go-deepseek-v4-1-flash-1a088862-f398-4d1a-8c07-e04bb3f905bd",
+              "kind": "model",
+              "model": "opencode-go/deepseek-v4.1-flash",
+              "providerId": "opencode-go",
+              "connectionId": "1a088862-f398-4d1a-8c07-e04bb3f905bd",
+              "weight": 0,
+              "label": "OpenCodeGo deniszotkinn"
+            },
+            {
+              "id": "deepseek-v4-1-flash-model-2-command-code-deepseek-deepseek-v4-1-flash-7ba588c2-9c59-4c46-b84d-484750cc119b",
+              "kind": "model",
+              "model": "command-code/deepseek/deepseek-v4.1-flash",
+              "providerId": "command-code",
+              "connectionId": "7ba588c2-9c59-4c46-b84d-484750cc119b",
+              "weight": 0,
+              "label": "Command Code DENDUKA GIT"
+            }
+          ],
+          "strategy": "priority",
+          "config": {
+            "maxRetries": 1,
+            "retryDelayMs": 2000,
+            "fallbackDelayMs": 0,
+            "handoffThreshold": 0.85,
+            "handoffModel": "",
+            "maxMessagesForSummary": 30,
+            "maxComboDepth": 3,
+            "trackMetrics": true,
+            "reasoningTokenBufferEnabled": "<REDACTED>",
+            "zeroLatencyOptimizationsEnabled": false
+          }
+        }
+      },
+      "id": "5fa088cf-54df-4bab-a898-cc58842129c2",
+      "isHidden": false,
+      "sortOrder": 1,
+      "createdAt": "2026-12-17T17:24:53.138Z",
+      "updatedAt": "2026-12-19T16:45:08.378Z",
+      "version": 2,
+      "displayName": "deepseek-v4.1-flash"
+    },
+    "updated_at": "2026-12-19T16:45:08.378Z"
+  },
+  {
+    "id": "80e7317d-82b0-4ea4-ae97-e41876fc9cfc",
+    "name": "gemini-4-argon",
+    "data": {
+      "name": "gemini-4-argon",
+      "displayName": "gemini-4-argon",
+      "models": [
+        {
+          "id": "gemini-4-argon-model-1-antigravity-gemini-4-argon-high-0c6683cf-4c03-4c6f-977b-a1dc5478fd33",
+          "kind": "model",
+          "model": "antigravity/gemini-4-argon-high",
+          "providerId": "antigravity",
+          "connectionId": "0c6683cf-4c03-4c6f-977b-a1dc5478fd33",
+          "weight": 0,
+          "label": "Antigravity Pro"
+        }
+      ],
+      "strategy": "priority",
+      "config": {
+        "maxRetries": 1,
+        "retryDelayMs": 2000,
+        "fallbackDelayMs": 0,
+        "handoffThreshold": 0.85,
+        "handoffModel": "",
+        "maxMessagesForSummary": 30,
+        "maxComboDepth": 3,
+        "trackMetrics": true,
+        "reasoningTokenBufferEnabled": "<REDACTED>",
+        "zeroLatencyOptimizationsEnabled": false
+      },
+      "routes": {
+        "chat": {
+          "models": [
+            {
+              "id": "gemini-4-argon-model-1-antigravity-gemini-4-argon-high-0c6683cf-4c03-4c6f-977b-a1dc5478fd33",
+              "kind": "model",
+              "model": "antigravity/gemini-4-argon-high",
+              "providerId": "antigravity",
+              "connectionId": "0c6683cf-4c03-4c6f-977b-a1dc5478fd33",
+              "weight": 0,
+              "label": "Antigravity Pro"
+            }
+          ],
+          "strategy": "priority",
+          "config": {
+            "maxRetries": 1,
+            "retryDelayMs": 2000,
+            "fallbackDelayMs": 0,
+            "handoffThreshold": 0.85,
+            "handoffModel": "",
+            "maxMessagesForSummary": 30,
+            "maxComboDepth": 3,
+            "trackMetrics": true,
+            "reasoningTokenBufferEnabled": "<REDACTED>",
+            "zeroLatencyOptimizationsEnabled": false
+          }
+        }
+      },
+      "id": "80e7317d-82b0-4ea4-ae97-e41876fc9cfc",
+      "isHidden": false,
+      "sortOrder": 9,
+      "createdAt": "2026-12-19T18:18:20.359Z",
+      "updatedAt": "2026-12-19T18:18:20.359Z",
+      "version": 2
+    },
+    "updated_at": "2026-12-19T18:18:20.359Z"
+  },
+  {
+    "id": "50b3a282-c2ce-463b-b7bc-3fb0757ef721",
+    "name": "gemini-4-carbon",
+    "data": {
+      "name": "gemini-4-carbon",
+      "displayName": "gemini-4-carbon",
+      "models": [
+        {
+          "id": "gemini-4-carbon-model-2-antigravity-gemini-4-carbon-medium-2ce1deb6-7489-47b0-a896-abdcfca4832c",
+          "kind": "model",
+          "model": "antigravity/gemini-4-carbon-medium",
+          "providerId": "antigravity",
+          "connectionId": "2ce1deb6-7489-47b0-a896-abdcfca4832c",
+          "weight": 0,
+          "label": "Antigravity Pro"
+        },
+        {
+          "id": "gemini-4-carbon-model-1-antigravity-gemini-4-carbon-medium-0c6683cf-4c03-4c6f-977b-a1dc5478fd33",
+          "kind": "model",
+          "model": "antigravity/gemini-4-carbon-medium",
+          "providerId": "antigravity",
+          "connectionId": "0c6683cf-4c03-4c6f-977b-a1dc5478fd33",
+          "weight": 0,
+          "label": "Antigravity Pro"
+        }
+      ],
+      "strategy": "priority",
+      "config": {
+        "maxRetries": 1,
+        "retryDelayMs": 2000,
+        "fallbackDelayMs": 0,
+        "handoffThreshold": 0.85,
+        "handoffModel": "",
+        "maxMessagesForSummary": 30,
+        "maxComboDepth": 3,
+        "trackMetrics": true,
+        "reasoningTokenBufferEnabled": "<REDACTED>",
+        "zeroLatencyOptimizationsEnabled": false
+      },
+      "routes": {
+        "chat": {
+          "models": [
+            {
+              "id": "gemini-4-carbon-model-2-antigravity-gemini-4-carbon-medium-2ce1deb6-7489-47b0-a896-abdcfca4832c",
+              "kind": "model",
+              "model": "antigravity/gemini-4-carbon-medium",
+              "providerId": "antigravity",
+              "connectionId": "2ce1deb6-7489-47b0-a896-abdcfca4832c",
+              "weight": 0,
+              "label": "Antigravity Pro"
+            },
+            {
+              "id": "gemini-4-carbon-model-1-antigravity-gemini-4-carbon-medium-0c6683cf-4c03-4c6f-977b-a1dc5478fd33",
+              "kind": "model",
+              "model": "antigravity/gemini-4-carbon-medium",
+              "providerId": "antigravity",
+              "connectionId": "0c6683cf-4c03-4c6f-977b-a1dc5478fd33",
+              "weight": 0,
+              "label": "Antigravity Pro"
+            }
+          ],
+          "strategy": "priority",
+          "config": {
+            "maxRetries": 1,
+            "retryDelayMs": 2000,
+            "fallbackDelayMs": 0,
+            "handoffThreshold": 0.85,
+            "handoffModel": "",
+            "maxMessagesForSummary": 30,
+            "maxComboDepth": 3,
+            "trackMetrics": true,
+            "reasoningTokenBufferEnabled": "<REDACTED>",
+            "zeroLatencyOptimizationsEnabled": false
+          }
+        }
+      },
+      "id": "50b3a282-c2ce-463b-b7bc-3fb0757ef721",
+      "isHidden": false,
+      "sortOrder": 3,
+      "createdAt": "2026-12-19T16:01:54.377Z",
+      "updatedAt": "2026-12-23T18:56:59.034Z",
+      "version": 2
+    },
+    "updated_at": "2026-12-23T18:56:59.034Z"
+  },
+  {
+    "id": "ffee6aa5-4be7-4dfa-88f7-481ee353df93",
+    "name": "gemini-4-hydrogen",
+    "data": {
+      "name": "gemini-4-hydrogen",
+      "displayName": "gemini-4-hydrogen",
+      "models": [
+        {
+          "id": "gemini-4-hydrogen-model-2-antigravity-gemini-4-hydrogen-medium-2ce1deb6-7489-47b0-a896-abdcfca4832c",
+          "kind": "model",
+          "model": "antigravity/gemini-4-hydrogen-medium",
+          "providerId": "antigravity",
+          "connectionId": "2ce1deb6-7489-47b0-a896-abdcfca4832c",
+          "weight": 0,
+          "label": "Antigravity Pro"
+        },
+        {
+          "id": "gemini-4-hydrogen-model-1-antigravity-gemini-4-hydrogen-medium-0c6683cf-4c03-4c6f-977b-a1dc5478fd33",
+          "kind": "model",
+          "model": "antigravity/gemini-4-hydrogen-medium",
+          "providerId": "antigravity",
+          "connectionId": "0c6683cf-4c03-4c6f-977b-a1dc5478fd33",
+          "weight": 0,
+          "label": "Antigravity Pro"
+        }
+      ],
+      "strategy": "priority",
+      "config": {
+        "maxRetries": 1,
+        "retryDelayMs": 2000,
+        "fallbackDelayMs": 0,
+        "handoffThreshold": 0.85,
+        "handoffModel": "",
+        "maxMessagesForSummary": 30,
+        "maxComboDepth": 3,
+        "trackMetrics": true,
+        "reasoningTokenBufferEnabled": "<REDACTED>",
+        "zeroLatencyOptimizationsEnabled": false
+      },
+      "routes": {
+        "chat": {
+          "models": [
+            {
+              "id": "gemini-4-hydrogen-model-2-antigravity-gemini-4-hydrogen-medium-2ce1deb6-7489-47b0-a896-abdcfca4832c",
+              "kind": "model",
+              "model": "antigravity/gemini-4-hydrogen-medium",
+              "providerId": "antigravity",
+              "connectionId": "2ce1deb6-7489-47b0-a896-abdcfca4832c",
+              "weight": 0,
+              "label": "Antigravity Pro"
+            },
+            {
+              "id": "gemini-4-hydrogen-model-1-antigravity-gemini-4-hydrogen-medium-0c6683cf-4c03-4c6f-977b-a1dc5478fd33",
+              "kind": "model",
+              "model": "antigravity/gemini-4-hydrogen-medium",
+              "providerId": "antigravity",
+              "connectionId": "0c6683cf-4c03-4c6f-977b-a1dc5478fd33",
+              "weight": 0,
+              "label": "Antigravity Pro"
+            }
+          ],
+          "strategy": "priority",
+          "config": {
+            "maxRetries": 1,
+            "retryDelayMs": 2000,
+            "fallbackDelayMs": 0,
+            "handoffThreshold": 0.85,
+            "handoffModel": "",
+            "maxMessagesForSummary": 30,
+            "maxComboDepth": 3,
+            "trackMetrics": true,
+            "reasoningTokenBufferEnabled": "<REDACTED>",
+            "zeroLatencyOptimizationsEnabled": false
+          }
+        }
+      },
+      "id": "ffee6aa5-4be7-4dfa-88f7-481ee353df93",
+      "isHidden": false,
+      "sortOrder": 5,
+      "createdAt": "2026-12-19T16:01:54.400Z",
+      "updatedAt": "2026-12-23T18:56:59.048Z",
+      "version": 2
+    },
+    "updated_at": "2026-12-23T18:56:59.048Z"
+  },
+  {
+    "id": "19d3525a-bb6b-4086-9592-d50ccfb40d96",
+    "name": "gemini-4-neon",
+    "data": {
+      "name": "gemini-4-neon",
+      "displayName": "gemini-4-neon",
+      "models": [
+        {
+          "id": "gemini-4-neon-model-2-antigravity-gemini-4-neon-medium-2ce1deb6-7489-47b0-a896-abdcfca4832c",
+          "kind": "model",
+          "model": "antigravity/gemini-4-neon-medium",
+          "providerId": "antigravity",
+          "connectionId": "2ce1deb6-7489-47b0-a896-abdcfca4832c",
+          "weight": 0,
+          "label": "Antigravity Pro"
+        },
+        {
+          "id": "gemini-4-neon-model-1-antigravity-gemini-4-neon-medium-0c6683cf-4c03-4c6f-977b-a1dc5478fd33",
+          "kind": "model",
+          "model": "antigravity/gemini-4-neon-medium",
+          "providerId": "antigravity",
+          "connectionId": "0c6683cf-4c03-4c6f-977b-a1dc5478fd33",
+          "weight": 0,
+          "label": "Antigravity Pro"
+        }
+      ],
+      "strategy": "priority",
+      "config": {
+        "maxRetries": 1,
+        "retryDelayMs": 2000,
+        "fallbackDelayMs": 0,
+        "handoffThreshold": 0.85,
+        "handoffModel": "",
+        "maxMessagesForSummary": 30,
+        "maxComboDepth": 3,
+        "trackMetrics": true,
+        "reasoningTokenBufferEnabled": "<REDACTED>",
+        "zeroLatencyOptimizationsEnabled": false
+      },
+      "routes": {
+        "chat": {
+          "models": [
+            {
+              "id": "gemini-4-neon-model-2-antigravity-gemini-4-neon-medium-2ce1deb6-7489-47b0-a896-abdcfca4832c",
+              "kind": "model",
+              "model": "antigravity/gemini-4-neon-medium",
+              "providerId": "antigravity",
+              "connectionId": "2ce1deb6-7489-47b0-a896-abdcfca4832c",
+              "weight": 0,
+              "label": "Antigravity Pro"
+            },
+            {
+              "id": "gemini-4-neon-model-1-antigravity-gemini-4-neon-medium-0c6683cf-4c03-4c6f-977b-a1dc5478fd33",
+              "kind": "model",
+              "model": "antigravity/gemini-4-neon-medium",
+              "providerId": "antigravity",
+              "connectionId": "0c6683cf-4c03-4c6f-977b-a1dc5478fd33",
+              "weight": 0,
+              "label": "Antigravity Pro"
+            }
+          ],
+          "strategy": "priority",
+          "config": {
+            "maxRetries": 1,
+            "retryDelayMs": 2000,
+            "fallbackDelayMs": 0,
+            "handoffThreshold": 0.85,
+            "handoffModel": "",
+            "maxMessagesForSummary": 30,
+            "maxComboDepth": 3,
+            "trackMetrics": true,
+            "reasoningTokenBufferEnabled": "<REDACTED>",
+            "zeroLatencyOptimizationsEnabled": false
+          }
+        }
+      },
+      "id": "19d3525a-bb6b-4086-9592-d50ccfb40d96",
+      "isHidden": false,
+      "sortOrder": 4,
+      "createdAt": "2026-12-19T16:01:54.389Z",
+      "updatedAt": "2026-12-23T18:56:59.017Z",
+      "version": 2
+    },
+    "updated_at": "2026-12-23T18:56:59.017Z"
+  },
+  {
+    "id": "bb4c614b-81bb-4b3e-8b6d-a5c1ec2e4447",
+    "name": "gemini-helium",
+    "data": {
+      "name": "gemini-helium",
+      "displayName": "gemini-helium",
+      "models": [
+        {
+          "id": "gemini-helium-model-2-antigravity-gemini-helium-medium-2ce1deb6-7489-47b0-a896-abdcfca4832c",
+          "kind": "model",
+          "model": "antigravity/gemini-helium-medium",
+          "providerId": "antigravity",
+          "connectionId": "2ce1deb6-7489-47b0-a896-abdcfca4832c",
+          "weight": 0,
+          "label": "Antigravity Pro"
+        },
+        {
+          "id": "gemini-helium-model-1-antigravity-gemini-helium-medium-0c6683cf-4c03-4c6f-977b-a1dc5478fd33",
+          "kind": "model",
+          "model": "antigravity/gemini-helium-medium",
+          "providerId": "antigravity",
+          "connectionId": "0c6683cf-4c03-4c6f-977b-a1dc5478fd33",
+          "weight": 0,
+          "label": "Antigravity Pro"
+        }
+      ],
+      "strategy": "priority",
+      "config": {
+        "maxRetries": 1,
+        "retryDelayMs": 2000,
+        "fallbackDelayMs": 0,
+        "handoffThreshold": 0.85,
+        "handoffModel": "",
+        "maxMessagesForSummary": 30,
+        "maxComboDepth": 3,
+        "trackMetrics": true,
+        "reasoningTokenBufferEnabled": "<REDACTED>",
+        "zeroLatencyOptimizationsEnabled": false
+      },
+      "routes": {
+        "chat": {
+          "models": [
+            {
+              "id": "gemini-helium-model-2-antigravity-gemini-helium-medium-2ce1deb6-7489-47b0-a896-abdcfca4832c",
+              "kind": "model",
+              "model": "antigravity/gemini-helium-medium",
+              "providerId": "antigravity",
+              "connectionId": "2ce1deb6-7489-47b0-a896-abdcfca4832c",
+              "weight": 0,
+              "label": "Antigravity Pro"
+            },
+            {
+              "id": "gemini-helium-model-1-antigravity-gemini-helium-medium-0c6683cf-4c03-4c6f-977b-a1dc5478fd33",
+              "kind": "model",
+              "model": "antigravity/gemini-helium-medium",
+              "providerId": "antigravity",
+              "connectionId": "0c6683cf-4c03-4c6f-977b-a1dc5478fd33",
+              "weight": 0,
+              "label": "Antigravity Pro"
+            }
+          ],
+          "strategy": "priority",
+          "config": {
+            "maxRetries": 1,
+            "retryDelayMs": 2000,
+            "fallbackDelayMs": 0,
+            "handoffThreshold": 0.85,
+            "handoffModel": "",
+            "maxMessagesForSummary": 30,
+            "maxComboDepth": 3,
+            "trackMetrics": true,
+            "reasoningTokenBufferEnabled": "<REDACTED>",
+            "zeroLatencyOptimizationsEnabled": false
+          }
+        }
+      },
+      "id": "bb4c614b-81bb-4b3e-8b6d-a5c1ec2e4447",
+      "isHidden": false,
+      "sortOrder": 10,
+      "createdAt": "2026-12-20T12:00:19.999Z",
+      "updatedAt": "2026-12-23T18:56:59.063Z",
+      "version": 2
+    },
+    "updated_at": "2026-12-23T18:56:59.063Z"
+  },
+  {
+    "id": "e5f64b2f-2079-447c-865e-947c82d143f4",
+    "name": "gpt-5.6-luna",
+    "data": {
+      "name": "gpt-5.6-luna",
+      "displayName": "gpt-5.6-luna",
+      "models": [
+        {
+          "id": "gpt-5-6-luna-model-1-codex-gpt-5-6-luna-f83f56c5-be2c-4f80-8fa0-5a7c2a25f72d",
+          "kind": "model",
+          "model": "codex/gpt-5.6-luna",
+          "providerId": "codex",
+          "connectionId": "f83f56c5-be2c-4f80-8fa0-5a7c2a25f72d",
+          "weight": 0,
+          "label": "Codex perkinswyatt66071@googlemail.com"
+        }
+      ],
+      "strategy": "priority",
+      "config": {
+        "maxRetries": 1,
+        "retryDelayMs": 2000,
+        "fallbackDelayMs": 0,
+        "handoffThreshold": 0.85,
+        "handoffModel": "",
+        "maxMessagesForSummary": 30,
+        "maxComboDepth": 3,
+        "trackMetrics": true,
+        "reasoningTokenBufferEnabled": "<REDACTED>",
+        "zeroLatencyOptimizationsEnabled": false
+      },
+      "routes": {
+        "chat": {
+          "models": [
+            {
+              "id": "gpt-5-6-luna-model-1-codex-gpt-5-6-luna-f83f56c5-be2c-4f80-8fa0-5a7c2a25f72d",
+              "kind": "model",
+              "model": "codex/gpt-5.6-luna",
+              "providerId": "codex",
+              "connectionId": "f83f56c5-be2c-4f80-8fa0-5a7c2a25f72d",
+              "weight": 0,
+              "label": "Codex perkinswyatt66071@googlemail.com"
+            }
+          ],
+          "strategy": "priority",
+          "config": {
+            "maxRetries": 1,
+            "retryDelayMs": 2000,
+            "fallbackDelayMs": 0,
+            "handoffThreshold": 0.85,
+            "handoffModel": "",
+            "maxMessagesForSummary": 30,
+            "maxComboDepth": 3,
+            "trackMetrics": true,
+            "reasoningTokenBufferEnabled": "<REDACTED>",
+            "zeroLatencyOptimizationsEnabled": false
+          }
+        }
+      },
+      "id": "e5f64b2f-2079-447c-865e-947c82d143f4",
+      "isHidden": false,
+      "sortOrder": 6,
+      "createdAt": "2026-12-19T16:45:08.329Z",
+      "updatedAt": "2026-12-19T16:45:08.329Z",
+      "version": 2
+    },
+    "updated_at": "2026-12-19T16:45:08.329Z"
+  },
+  {
+    "id": "4e55a049-9f2e-4cd0-842f-bc6437c0408b",
+    "name": "gpt-5.6-terra",
+    "data": {
+      "name": "gpt-5.6-terra",
+      "displayName": "gpt-5.6-terra",
+      "models": [
+        {
+          "id": "gpt-5-6-terra-model-1-codex-gpt-5-6-terra-f83f56c5-be2c-4f80-8fa0-5a7c2a25f72d",
+          "kind": "model",
+          "model": "codex/gpt-5.6-terra",
+          "providerId": "codex",
+          "connectionId": "f83f56c5-be2c-4f80-8fa0-5a7c2a25f72d",
+          "weight": 0,
+          "label": "Codex perkinswyatt66071@googlemail.com"
+        }
+      ],
+      "strategy": "priority",
+      "config": {
+        "maxRetries": 1,
+        "retryDelayMs": 2000,
+        "fallbackDelayMs": 0,
+        "handoffThreshold": 0.85,
+        "handoffModel": "",
+        "maxMessagesForSummary": 30,
+        "maxComboDepth": 3,
+        "trackMetrics": true,
+        "reasoningTokenBufferEnabled": "<REDACTED>",
+        "zeroLatencyOptimizationsEnabled": false
+      },
+      "routes": {
+        "chat": {
+          "models": [
+            {
+              "id": "gpt-5-6-terra-model-1-codex-gpt-5-6-terra-f83f56c5-be2c-4f80-8fa0-5a7c2a25f72d",
+              "kind": "model",
+              "model": "codex/gpt-5.6-terra",
+              "providerId": "codex",
+              "connectionId": "f83f56c5-be2c-4f80-8fa0-5a7c2a25f72d",
+              "weight": 0,
+              "label": "Codex perkinswyatt66071@googlemail.com"
+            }
+          ],
+          "strategy": "priority",
+          "config": {
+            "maxRetries": 1,
+            "retryDelayMs": 2000,
+            "fallbackDelayMs": 0,
+            "handoffThreshold": 0.85,
+            "handoffModel": "",
+            "maxMessagesForSummary": 30,
+            "maxComboDepth": 3,
+            "trackMetrics": true,
+            "reasoningTokenBufferEnabled": "<REDACTED>",
+            "zeroLatencyOptimizationsEnabled": false
+          }
+        }
+      },
+      "id": "4e55a049-9f2e-4cd0-842f-bc6437c0408b",
+      "isHidden": false,
+      "sortOrder": 7,
+      "createdAt": "2026-12-19T16:45:08.341Z",
+      "updatedAt": "2026-12-19T16:45:08.341Z",
+      "version": 2
+    },
+    "updated_at": "2026-12-19T16:45:08.341Z"
+  }
+]

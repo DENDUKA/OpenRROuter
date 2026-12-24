@@ -1,0 +1,54 @@
+[
+  {
+    "id": 1,
+    "provider_id": "command-code",
+    "mode": "native",
+    "cliproxyapi_model_mapping": null,
+    "native_priority": 1,
+    "cliproxyapi_priority": 2,
+    "enabled": 0,
+    "created_at": "2026-12-20 21:06:21",
+    "updated_at": "2026-12-20 21:06:21",
+    "family": "auto",
+    "fallback_backend": "cliproxyapi"
+  },
+  {
+    "id": 2,
+    "provider_id": "opencode-go",
+    "mode": "native",
+    "cliproxyapi_model_mapping": null,
+    "native_priority": 1,
+    "cliproxyapi_priority": 2,
+    "enabled": 0,
+    "created_at": "2026-12-20 21:06:21",
+    "updated_at": "2026-12-20 21:06:21",
+    "family": "auto",
+    "fallback_backend": "cliproxyapi"
+  },
+  {
+    "id": 3,
+    "provider_id": "minimax-code",
+    "mode": "native",
+    "cliproxyapi_model_mapping": null,
+    "native_priority": 1,
+    "cliproxyapi_priority": 2,
+    "enabled": 0,
+    "created_at": "2026-12-20 21:06:21",
+    "updated_at": "2026-12-20 21:06:21",
+    "family": "auto",
+    "fallback_backend": "cliproxyapi"
+  },
+  {
+    "id": 4,
+    "provider_id": "cliproxyapi",
+    "mode": "native",
+    "cliproxyapi_model_mapping": null,
+    "native_priority": 1,
+    "cliproxyapi_priority": 2,
+    "enabled": 0,
+    "created_at": "2026-12-20 21:06:21",
+    "updated_at": "2026-12-20 21:06:21",
+    "family": "auto",
+    "fallback_backend": "cliproxyapi"
+  }
+]

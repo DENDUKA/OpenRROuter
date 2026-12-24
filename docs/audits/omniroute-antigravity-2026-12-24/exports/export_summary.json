@@ -1,0 +1,723 @@
+{
+  "db_tables": [
+    {
+      "table": "_omniroute_migrations",
+      "rows": 278
+    },
+    {
+      "table": "a2a_task_events",
+      "rows": 0
+    },
+    {
+      "table": "a2a_tasks",
+      "rows": 0
+    },
+    {
+      "table": "account_key_limits",
+      "rows": 0
+    },
+    {
+      "table": "agent_bridge_bypass",
+      "rows": 0
+    },
+    {
+      "table": "agent_bridge_mappings",
+      "rows": 0
+    },
+    {
+      "table": "agent_bridge_state",
+      "rows": 0
+    },
+    {
+      "table": "agent_session_messages",
+      "rows": 0
+    },
+    {
+      "table": "agent_sessions",
+      "rows": 45
+    },
+    {
+      "table": "agentic_conversations",
+      "rows": 617
+    },
+    {
+      "table": "api_key_billing_team_history",
+      "rows": 0
+    },
+    {
+      "table": "api_key_context_sources",
+      "rows": 0
+    },
+    {
+      "table": "api_key_quota_counters",
+      "rows": 134
+    },
+    {
+      "table": "api_key_quota_limits",
+      "rows": 0
+    },
+    {
+      "table": "api_key_self_service_settings",
+      "rows": 0
+    },
+    {
+      "table": "api_key_token_counters",
+      "rows": 0
+    },
+    {
+      "table": "api_key_token_limit_reset_logs",
+      "rows": 0
+    },
+    {
+      "table": "api_key_token_limits",
+      "rows": 0
+    },
+    {
+      "table": "api_keys",
+      "rows": 865
+    },
+    {
+      "table": "audit_log",
+      "rows": 1143
+    },
+    {
+      "table": "auto_candidate_overrides",
+      "rows": 0
+    },
+    {
+      "table": "badge_definitions",
+      "rows": 0
+    },
+    {
+      "table": "batch_item_checkpoints",
+      "rows": 0
+    },
+    {
+      "table": "batches",
+      "rows": 0
+    },
+    {
+      "table": "budget_rules",
+      "rows": 0
+    },
+    {
+      "table": "budget_spend_counters",
+      "rows": 0
+    },
+    {
+      "table": "cache_metrics",
+      "rows": 3
+    },
+    {
+      "table": "call_logs",
+      "rows": 9142
+    },
+    {
+      "table": "ccr_blocks",
+      "rows": 0
+    },
+    {
+      "table": "cli_access_tokens",
+      "rows": 0
+    },
+    {
+      "table": "cloud_agent_credentials",
+      "rows": 0
+    },
+    {
+      "table": "cloud_agent_tasks",
+      "rows": 0
+    },
+    {
+      "table": "codex_connection_fences",
+      "rows": 1
+    },
+    {
+      "table": "codex_wakeup_runs",
+      "rows": 0
+    },
+    {
+      "table": "codex_wakeup_tasks",
+      "rows": 0
+    },
+    {
+      "table": "combo_adaptation_state",
+      "rows": 0
+    },
+    {
+      "table": "combos",
+      "rows": 10
+    },
+    {
+      "table": "command_code_auth_sessions",
+      "rows": 0
+    },
+    {
+      "table": "community_servers",
+      "rows": 0
+    },
+    {
+      "table": "compression_analytics",
+      "rows": 0
+    },
+    {
+      "table": "compression_cache_stats",
+      "rows": 0
+    },
+    {
+      "table": "compression_combo_assignments",
+      "rows": 0
+    },
+    {
+      "table": "compression_combos",
+      "rows": 1
+    },
+    {
+      "table": "compression_engine_breakdown",
+      "rows": 0
+    },
+    {
+      "table": "compression_run_telemetry",
+      "rows": 0
+    },
+    {
+      "table": "config_audit_log",
+      "rows": 0
+    },
+    {
+      "table": "connection_runtime_state",
+      "rows": 0
+    },
+    {
+      "table": "context_handoffs",
+      "rows": 0
+    },
+    {
+      "table": "conversation_turn_nodes",
+      "rows": 47444
+    },
+    {
+      "table": "cost_reprice_cursor",
+      "rows": 1
+    },
+    {
+      "table": "daily_check_in_attempts",
+      "rows": 0
+    },
+    {
+      "table": "daily_check_in_enabled_providers",
+      "rows": 0
+    },
+    {
+      "table": "daily_team_usage_summary",
+      "rows": 0
+    },
+    {
+      "table": "daily_usage_summary",
+      "rows": 0
+    },
+    {
+      "table": "db_meta",
+      "rows": 1
+    },
+    {
+      "table": "discovery_results",
+      "rows": 0
+    },
+    {
+      "table": "domain_budget_reset_logs",
+      "rows": 0
+    },
+    {
+      "table": "domain_budgets",
+      "rows": 0
+    },
+    {
+      "table": "domain_circuit_breakers",
+      "rows": 2
+    },
+    {
+      "table": "domain_cost_history",
+      "rows": 5195
+    },
+    {
+      "table": "domain_fallback_chains",
+      "rows": 0
+    },
+    {
+      "table": "domain_lockout_state",
+      "rows": 0
+    },
+    {
+      "table": "eval_cases",
+      "rows": 0
+    },
+    {
+      "table": "eval_runs",
+      "rows": 0
+    },
+    {
+      "table": "eval_suites",
+      "rows": 0
+    },
+    {
+      "table": "exclusive_connection_leases",
+      "rows": 0
+    },
+    {
+      "table": "files",
+      "rows": 0
+    },
+    {
+      "table": "free_proxies",
+      "rows": 0
+    },
+    {
+      "table": "free_proxy_sync_errors",
+      "rows": 0
+    },
+    {
+      "table": "group_model_permissions",
+      "rows": 0
+    },
+    {
+      "table": "hourly_usage_summary",
+      "rows": 0
+    },
+    {
+      "table": "inspector_custom_hosts",
+      "rows": 0
+    },
+    {
+      "table": "inspector_session_requests",
+      "rows": 0
+    },
+    {
+      "table": "inspector_sessions",
+      "rows": 0
+    },
+    {
+      "table": "invite_tokens",
+      "rows": 0
+    },
+    {
+      "table": "job_runs",
+      "rows": 48251
+    },
+    {
+      "table": "jobs",
+      "rows": 4
+    },
+    {
+      "table": "key_group_members",
+      "rows": 0
+    },
+    {
+      "table": "key_groups",
+      "rows": 0
+    },
+    {
+      "table": "key_templates",
+      "rows": 0
+    },
+    {
+      "table": "key_value",
+      "rows": 2314
+    },
+    {
+      "table": "launch_sessions",
+      "rows": 0
+    },
+    {
+      "table": "leaderboard",
+      "rows": 159
+    },
+    {
+      "table": "log_export_destinations",
+      "rows": 0
+    },
+    {
+      "table": "mcp_tool_audit",
+      "rows": 0
+    },
+    {
+      "table": "memories",
+      "rows": 0
+    },
+    {
+      "table": "memory_fts",
+      "rows": 0
+    },
+    {
+      "table": "memory_fts_config",
+      "rows": 1
+    },
+    {
+      "table": "memory_fts_data",
+      "rows": 2
+    },
+    {
+      "table": "memory_fts_docsize",
+      "rows": 0
+    },
+    {
+      "table": "memory_fts_idx",
+      "rows": 0
+    },
+    {
+      "table": "memory_vec_meta",
+      "rows": 1
+    },
+    {
+      "table": "middleware_hooks",
+      "rows": 0
+    },
+    {
+      "table": "middleware_logs",
+      "rows": 0
+    },
+    {
+      "table": "model_availability_evidence",
+      "rows": 0
+    },
+    {
+      "table": "model_availability_requests",
+      "rows": 0
+    },
+    {
+      "table": "model_capabilities",
+      "rows": 0
+    },
+    {
+      "table": "model_capability_overrides",
+      "rows": 15
+    },
+    {
+      "table": "model_capability_probes",
+      "rows": 0
+    },
+    {
+      "table": "model_combo_mappings",
+      "rows": 0
+    },
+    {
+      "table": "model_context_overrides",
+      "rows": 6
+    },
+    {
+      "table": "model_intelligence",
+      "rows": 2165
+    },
+    {
+      "table": "passkeys",
+      "rows": 0
+    },
+    {
+      "table": "persistent_responses",
+      "rows": 0
+    },
+    {
+      "table": "playground_presets",
+      "rows": 0
+    },
+    {
+      "table": "plugin_analytics",
+      "rows": 0
+    },
+    {
+      "table": "plugin_metrics",
+      "rows": 0
+    },
+    {
+      "table": "plugins",
+      "rows": 0
+    },
+    {
+      "table": "prompt_templates",
+      "rows": 0
+    },
+    {
+      "table": "provider_connections",
+      "rows": 7
+    },
+    {
+      "table": "provider_key_limits",
+      "rows": 0
+    },
+    {
+      "table": "provider_nodes",
+      "rows": 0
+    },
+    {
+      "table": "provider_plans",
+      "rows": 0
+    },
+    {
+      "table": "provider_quota_reset_events",
+      "rows": 8
+    },
+    {
+      "table": "provider_quota_state",
+      "rows": 0
+    },
+    {
+      "table": "proxy_assignments",
+      "rows": 2
+    },
+    {
+      "table": "proxy_logs",
+      "rows": 8976
+    },
+    {
+      "table": "proxy_operator_egress",
+      "rows": 0
+    },
+    {
+      "table": "proxy_payload_traffic",
+      "rows": 4
+    },
+    {
+      "table": "proxy_registry",
+      "rows": 9
+    },
+    {
+      "table": "proxy_scope_rotation",
+      "rows": 0
+    },
+    {
+      "table": "proxy_subscriptions",
+      "rows": 0
+    },
+    {
+      "table": "quota_allocation_model_caps",
+      "rows": 0
+    },
+    {
+      "table": "quota_allocations",
+      "rows": 0
+    },
+    {
+      "table": "quota_consumption",
+      "rows": 0
+    },
+    {
+      "table": "quota_groups",
+      "rows": 1
+    },
+    {
+      "table": "quota_percent_ledger",
+      "rows": 0
+    },
+    {
+      "table": "quota_percent_ledger_tokens",
+      "rows": 0
+    },
+    {
+      "table": "quota_pool_connections",
+      "rows": 0
+    },
+    {
+      "table": "quota_pools",
+      "rows": 0
+    },
+    {
+      "table": "quota_recovery_tickets",
+      "rows": 0
+    },
+    {
+      "table": "quota_schedules",
+      "rows": 0
+    },
+    {
+      "table": "quota_snapshots",
+      "rows": 12762
+    },
+    {
+      "table": "radar_feed_cache",
+      "rows": 0
+    },
+    {
+      "table": "radar_intel_cache",
+      "rows": 0
+    },
+    {
+      "table": "radar_local_model_state",
+      "rows": 0
+    },
+    {
+      "table": "radar_offers_cache",
+      "rows": 0
+    },
+    {
+      "table": "radar_promotions_cache",
+      "rows": 0
+    },
+    {
+      "table": "radar_referrals_cache",
+      "rows": 0
+    },
+    {
+      "table": "radar_settings",
+      "rows": 1
+    },
+    {
+      "table": "radar_voter_id",
+      "rows": 0
+    },
+    {
+      "table": "reasoning_cache",
+      "rows": 18
+    },
+    {
+      "table": "reasoning_routing_rules",
+      "rows": 2
+    },
+    {
+      "table": "registered_keys",
+      "rows": 0
+    },
+    {
+      "table": "relay_logs",
+      "rows": 0
+    },
+    {
+      "table": "relay_rate_limits",
+      "rows": 0
+    },
+    {
+      "table": "relay_tokens",
+      "rows": 0
+    },
+    {
+      "table": "request_cost_ledger",
+      "rows": 6871
+    },
+    {
+      "table": "request_detail_logs",
+      "rows": 0
+    },
+    {
+      "table": "routing_decisions",
+      "rows": 0
+    },
+    {
+      "table": "seen_models",
+      "rows": 42
+    },
+    {
+      "table": "semantic_cache",
+      "rows": 0
+    },
+    {
+      "table": "server_tool_executions",
+      "rows": 0
+    },
+    {
+      "table": "session_account_affinity",
+      "rows": 0
+    },
+    {
+      "table": "session_model_history",
+      "rows": 1552
+    },
+    {
+      "table": "skill_executions",
+      "rows": 0
+    },
+    {
+      "table": "skills",
+      "rows": 0
+    },
+    {
+      "table": "sqlite_sequence",
+      "rows": 14
+    },
+    {
+      "table": "sqlite_stat1",
+      "rows": 147
+    },
+    {
+      "table": "sqlite_stat4",
+      "rows": 0
+    },
+    {
+      "table": "sso_identities",
+      "rows": 0
+    },
+    {
+      "table": "sync_tokens",
+      "rows": 0
+    },
+    {
+      "table": "teams",
+      "rows": 0
+    },
+    {
+      "table": "tier_assignments",
+      "rows": 0
+    },
+    {
+      "table": "tier_config",
+      "rows": 0
+    },
+    {
+      "table": "token_ledger",
+      "rows": 0
+    },
+    {
+      "table": "upstream_proxy_config",
+      "rows": 4
+    },
+    {
+      "table": "usage_history",
+      "rows": 16078
+    },
+    {
+      "table": "user_badges",
+      "rows": 62
+    },
+    {
+      "table": "user_levels",
+      "rows": 53
+    },
+    {
+      "table": "version_manager",
+      "rows": 6
+    },
+    {
+      "table": "webhook_deliveries",
+      "rows": 0
+    },
+    {
+      "table": "webhook_delivery_queue",
+      "rows": 0
+    },
+    {
+      "table": "webhooks",
+      "rows": 0
+    },
+    {
+      "table": "xp_action_counts",
+      "rows": 117
+    },
+    {
+      "table": "xp_audit_log",
+      "rows": 13817
+    }
+  ],
+  "call_logs": {
+    "rows": 9142,
+    "first": "2026-12-17T10:43:06.714Z",
+    "last": "2026-12-24T10:15:22.621Z"
+  },
+  "audit_log_rows": 1143,
+  "proxy_logs_rows": 8976,
+  "incident_antigravity_call_rows": 950,
+  "incident_antigravity_proxy_rows": 760,
+  "incident_antigravity_quota_rows": 10394,
+  "connection_ids": [
+    "0c6683cf-4c03-4c6f-977b-a1dc5478fd33",
+    "2ce1deb6-7489-47b0-a896-abdcfca4832c"
+  ],
+  "capture_utc": "2026-12-24T10:12:34Z"
+}
